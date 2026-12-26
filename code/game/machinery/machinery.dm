@@ -39,6 +39,9 @@
 
 /obj/machinery/Initialize(mapload)
 	. = ..()
+	if(requires_modular_components && mapload)
+		install_default_machine_components()
+		try_finish_modular_assembly()
 	SSmachines.register_machine(src)
 
 	var/area/machine_area = get_area(src)
@@ -101,6 +104,10 @@
 // returns true if the area has power on given channel (or doesn't require power).
 // defaults to power_channel
 /obj/machinery/proc/has_power(channel = power_channel) // defaults to power_channel
+	if(requires_modular_components && !can_perform_machine_function(MACHINE_FUNCTION_POWER))
+		return FALSE
+	if(requires_modular_components && abs(get_regulator_voltage() - required_voltage) > 1)
+		return FALSE
 	if(interact_offline)
 		return TRUE
 	if(!machine_powernet)
@@ -109,6 +116,16 @@
 
 // use active power from the local powernet
 /obj/machinery/proc/use_power(amount, channel)
+	if(requires_modular_components)
+		var/obj/item/machinery_component/electricity_regulator/regulator = get_machine_component(/obj/item/machinery_component/electricity_regulator)
+		if(!regulator || !regulator.is_functional())
+			return FALSE
+		var/max_load = get_component_setting(regulator, "max_load", regulator.max_load)
+		var/obj/item/machinery_component/fuse/fuse = get_machine_component(/obj/item/machinery_component/fuse)
+		var/fuse_limit = fuse ? get_component_setting(fuse, "trip_load", max_load) : 0
+		if(amount > min(max_load, fuse_limit) * regulator.get_performance())
+			handle_machine_overload(amount)
+			return FALSE
 	if(!has_power() || !power_initialized)
 		return FALSE
 	if(!channel)
@@ -220,6 +237,16 @@
 	for(var/atom/movable/AM in contents)
 		AM.forceMove(T)
 
+/obj/machinery/take_damage(damage_amount, damage_type = BRUTE, damage_flag = "", sound_effect = TRUE, attack_dir, armor_penetration_flat = 0, armor_penetration_percentage = 0)
+	. = ..()
+	if(. && requires_modular_components && prob(min(50, .)))
+		var/list/components = list()
+		for(var/obj/item/machinery_component/component in contents)
+			components += component
+		if(length(components))
+			var/obj/item/machinery_component/component = pick(components)
+			component.damage_component()
+
 ////////////////////////////////////////////////////////////////////////////////////////////
 
 /obj/machinery/attack_ai(mob/user)
@@ -277,7 +304,7 @@
 	return FALSE
 
 /obj/machinery/proc/is_operational()
-	return !inoperable(MAINT)
+	return can_perform_machine_function(MACHINE_FUNCTION_PROCESS) && !inoperable(MAINT)
 
 /obj/machinery/CheckParts(list/parts_list)
 	..()
@@ -294,6 +321,8 @@
 			for(var/obj/item/I in component_parts)
 				I.forceMove(loc)
 			component_parts.Cut()
+	for(var/obj/item/machinery_component/component in contents)
+		component.forceMove(loc)
 	qdel(src)
 
 /obj/machinery/proc/spawn_frame(disassembled)
@@ -359,6 +388,10 @@
 		power_change()
 
 /obj/machinery/item_interaction(mob/living/user, obj/item/used, list/modifiers)
+	if(panel_open && istype(used, /obj/item/machinery_component))
+		var/obj/item/machinery_component/component = used
+		install_machine_component_from_user(user, component)
+		return ITEM_INTERACT_COMPLETE
 	if(exchange_parts(user, used))
 		return ITEM_INTERACT_COMPLETE
 
@@ -397,6 +430,21 @@
 		return ITEM_INTERACT_COMPLETE
 
 	return ..()
+
+/obj/machinery/crowbar_act(mob/living/user, obj/item/tool)
+	if(!panel_open || !requires_modular_components)
+		return FALSE
+	var/list/installed = list()
+	for(var/obj/item/machinery_component/component in contents)
+		installed += component
+	if(!length(installed))
+		return FALSE
+	var/obj/item/machinery_component/component = radial_menu_helper(user, src, installed, "machine_component_remove_[UID()]", 42, require_near = TRUE)
+	if(!component)
+		return TRUE
+	remove_machine_component_instance(component, user)
+	to_chat(user, SPAN_NOTICE("You remove [component] from [src]."))
+	return TRUE
 
 /obj/machinery/proc/exchange_parts(mob/user, obj/item/storage/part_replacer/W)
 	var/shouldplaysound = 0

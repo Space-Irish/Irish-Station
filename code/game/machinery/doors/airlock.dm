@@ -1040,6 +1040,21 @@ GLOBAL_LIST_EMPTY(airlock_emissive_underlays)
 		to_chat(user, SPAN_NOTICE("The door is now in <b>fast</b> mode."))
 
 /obj/machinery/door/airlock/item_interaction(mob/living/user, obj/item/used, list/modifiers)
+	// Airlocks consume their own interaction chain, so invoke the encoder here
+	// instead of relying on the generic item-side handler to run afterwards.
+	if(panel_open && istype(used, /obj/item/machinery_encoder))
+		var/obj/item/machinery_encoder/encoder = used
+		encoder.target_machine = src
+		if(!encoder.selected_component_ref)
+			for(var/obj/item/machinery_component/component in contents)
+				encoder.selected_component_ref = component.UID()
+				break
+		encoder.ui_interact(user)
+		return ITEM_INTERACT_COMPLETE
+	if(panel_open && istype(used, /obj/item/machinery_component))
+		var/obj/item/machinery_component/component = used
+		install_machine_component_from_user(user, component)
+		return ITEM_INTERACT_COMPLETE
 	add_fingerprint(user)
 	if(!headbutt_shock_check(user))
 		return ITEM_INTERACT_COMPLETE
@@ -1128,6 +1143,20 @@ GLOBAL_LIST_EMPTY(airlock_emissive_underlays)
 	update_icon()
 
 /obj/machinery/door/airlock/crowbar_act(mob/user, obj/item/I)
+	// A service panel exposes installed modular components before the crowbar is
+	// interpreted as an instruction to force or dismantle the airlock.
+	if(panel_open && requires_modular_components)
+		var/list/installed_components = list()
+		for(var/obj/item/machinery_component/installed_component in contents)
+			installed_components += installed_component
+		if(length(installed_components))
+			var/obj/item/machinery_component/selected_component = radial_menu_helper(user, src, installed_components, "machine_component_remove_[UID()]", 42, require_near = TRUE)
+			if(selected_component)
+				remove_machine_component_instance(selected_component, user)
+				to_chat(user, SPAN_NOTICE("You remove [selected_component] from [src]."))
+			return TRUE
+		to_chat(user, SPAN_WARNING("[src] has no installed modular components."))
+		return TRUE
 	if(!headbutt_shock_check(user))
 		return
 	if(user.a_intent == INTENT_HARM)
@@ -1752,6 +1781,10 @@ GLOBAL_LIST_EMPTY(airlock_emissive_underlays)
 	return TRUE //Unknown command. Just assume it's completed.
 
 /obj/machinery/door/airlock/process()
+	if(!can_perform_machine_function(MACHINE_FUNCTION_ACTUATE))
+		return PROCESS_KILL
+	if(!prob(100 * get_machine_speed_multiplier()))
+		return
 	if(arePowerSystemsOn() && cur_command)
 		execute_current_command()
 	else

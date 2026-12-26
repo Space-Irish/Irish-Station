@@ -3,6 +3,15 @@
 	icon_state = "access_helper"
 	var/access
 
+/obj/effect/mapping_helpers/airlock/access/proc/store_access_in_memory(obj/machinery/door/airlock/airlock)
+	var/obj/item/machinery_component/memory_block/memory = locate(/obj/item/machinery_component/memory_block) in airlock
+	if(!memory)
+		return
+	var/list/access_settings = list()
+	access_settings["access_mode"] = length(airlock.req_one_access) ? "one" : "all"
+	access_settings["selected_accesses"] = length(airlock.req_one_access) ? airlock.req_one_access.Copy() : airlock.req_access.Copy()
+	memory.data[MACHINE_COMPONENT_ACCESS] = access_settings
+
 // These are mutually exclusive; can't have req_any and req_all
 /obj/effect/mapping_helpers/airlock/access/any/payload(obj/machinery/door/airlock/airlock)
 	if(length(airlock.req_access))
@@ -11,6 +20,7 @@
 
 	LAZYINITLIST(airlock.req_one_access)
 	airlock.req_one_access |= access
+	store_access_in_memory(airlock)
 
 /obj/effect/mapping_helpers/airlock/access/all/payload(obj/machinery/door/airlock/airlock)
 	if(length(airlock.req_one_access))
@@ -19,6 +29,7 @@
 
 	LAZYINITLIST(airlock.req_access)
 	airlock.req_access |= access
+	store_access_in_memory(airlock)
 
 // -------------------- Req Any (Only requires ONE of the given accesses to open)
 // -------------------- Command access helpers

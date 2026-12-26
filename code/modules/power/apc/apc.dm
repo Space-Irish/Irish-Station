@@ -234,6 +234,10 @@
 	if(issilicon(user) && get_dist(src, user) > 1)
 		attack_hand(user)
 		return ITEM_INTERACT_COMPLETE
+	if(panel_open && istype(used, /obj/item/machinery_component))
+		var/obj/item/machinery_component/component = used
+		install_machine_component_from_user(user, component)
+		return ITEM_INTERACT_COMPLETE
 
 	// Adding power cell.
 	if(istype(used, /obj/item/stock_parts/cell) && opened)
@@ -418,6 +422,33 @@
 		return ITEM_INTERACT_COMPLETE
 
 	return ..()
+
+/obj/machinery/power/apc/crowbar_act(mob/living/user, obj/item/tool)
+	if(!panel_open && !requires_modular_components)
+		return FALSE
+	var/list/installed = list()
+	for(var/obj/item/machinery_component/component in contents)
+		installed += component
+	if(!length(installed))
+		return FALSE
+	var/obj/item/machinery_component/component = radial_menu_helper(user, src, installed, "machine_component_remove_[UID()]", 42, require_near = TRUE)
+	if(!component)
+		return TRUE
+	remove_machine_component_instance(component, user)
+	to_chat(user, SPAN_NOTICE("You remove [component] from [src]."))
+	return TRUE
+
+/obj/machinery/power/apc/on_machine_component_changed()
+	. = ..()
+	if(!machine_powernet)
+		return
+	if(can_perform_machine_function(MACHINE_FUNCTION_DISTRIBUTE))
+		update()
+	else
+		machine_powernet.set_power_channel(PW_CHANNEL_LIGHTING, FALSE)
+		machine_powernet.set_power_channel(PW_CHANNEL_EQUIPMENT, FALSE)
+		machine_powernet.set_power_channel(PW_CHANNEL_ENVIRONMENT, FALSE)
+	machine_powernet.power_change()
 
 /obj/machinery/power/apc/AltClick(mob/user)
 	if(Adjacent(user))
@@ -673,6 +704,10 @@
 
 /// What the APC will do every process interval, updates power settings and power changes depending on powernet state
 /obj/machinery/power/apc/process()
+	if(!can_perform_machine_function(MACHINE_FUNCTION_DISTRIBUTE))
+		return
+	if(!prob(100 * get_component_performance(MACHINE_COMPONENT_DISTRIBUTOR)))
+		return
 	if(stat & (BROKEN|MAINT)) // if the APC is broken, don't even bother
 		return
 	if(!apc_area.requires_power) // if the area doesn't use power, don't even bother

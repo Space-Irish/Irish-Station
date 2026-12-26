@@ -266,6 +266,10 @@ GLOBAL_LIST_INIT(aalarm_modes, list(
 	GLOB.air_alarm_repository.update_cache(src)
 
 /obj/machinery/alarm/process()
+	if(!can_perform_machine_function(MACHINE_FUNCTION_SENSE))
+		return
+	if(!prob(100 * get_component_performance(MACHINE_COMPONENT_SENSOR)))
+		return
 	if((stat & (NOPOWER|BROKEN)) || shorted || buildstage != AIR_ALARM_READY || init_tick == SSair.milla_tick)
 		return
 
