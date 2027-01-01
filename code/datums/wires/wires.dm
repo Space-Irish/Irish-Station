@@ -24,6 +24,29 @@
 	/// An associative list of signalers attached to the wires. The wire color is the key, and the signaler object reference is the value.
 	var/list/assemblies
 
+/// Machines without a native wiring harness use the same physical wires UI.
+/datum/wires/module_panel
+	holder_type = /obj/machinery
+
+/datum/wires/module_panel/New(obj/machinery/device)
+	wires = list()
+	proper_name = device.name
+	..()
+
+/datum/wires/module_panel/interactable(mob/user)
+	var/obj/machinery/device = holder
+	return device?.module_panel_accessible()
+
+/datum/wires/proc/module_device()
+	if(istype(holder, /obj/machinery))
+		var/obj/machinery/device = holder
+		if(device.module_layout && device.module_panel_accessible())
+			return device
+	if(istype(holder, /obj/item/radio/intercom))
+		var/obj/item/radio/intercom/radio = holder
+		if(radio.b_stat && radio.buildstage >= 2)
+			return radio.get_module_controller()
+
 /datum/wires/New(atom/_holder)
 	..()
 	if(!istype(_holder, holder_type))
@@ -144,6 +167,14 @@
 	if(HAS_TRAIT(user, TRAIT_WIRE_BLIND)) // If the wires are here and your brain thinks they're there and your computer tells you over here, do you recall which one you pulsed?
 		wires_list = shuffle(wires_list)
 	data["wires"] = wires_list
+	// Module leads are labelled separately from the randomized hacking wires.
+	var/obj/machinery/device = module_device()
+	if(device)
+		var/list/leads = list()
+		var/list/labels = device.module_wire_labels()
+		for(var/id in labels)
+			leads += list(list("id" = id, "name" = labels[id], "cut" = (id in device.cut_module_wires)))
+		data["moduleWires"] = leads
 
 	// Get the information shown at the bottom of wire TGUI window, such as "The red light is blinking", etc.
 	// If the user is colorblind, we need to replace these colors as well.
@@ -172,6 +203,20 @@
 		return
 
 	var/obj/item/I = user.get_active_hand()
+	if(action == "cut_module")
+		var/obj/machinery/device = module_device()
+		if(!device || !user.Adjacent(holder) || user.incapacitated())
+			return FALSE
+		if(!istype(I, /obj/item/wirecutters))
+			to_chat(user, SPAN_ERROR("You need wirecutters!"))
+			return FALSE
+		if(!istext(params["id"]) || device.module_shock(user) || !device.toggle_module_wire(params["id"]))
+			return FALSE
+		holder.add_hiddenprint(user)
+		playsound(holder, I.usesound, 20, TRUE)
+		return TRUE
+	if(!length(colors))
+		return FALSE
 	var/color = lowertext(params["wire"])
 	holder.add_hiddenprint(user)
 

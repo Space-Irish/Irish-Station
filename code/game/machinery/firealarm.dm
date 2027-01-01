@@ -84,7 +84,7 @@ FIRE ALARM
 	. = ..()
 	underlays.Cut()
 
-	if(stat & (NOPOWER|BROKEN))
+	if(!module_enabled(MACHINE_COMPONENT_LED) || stat & (NOPOWER|BROKEN))
 		return
 
 	if(is_station_contact(z) && show_alert_level)
@@ -110,7 +110,7 @@ FIRE ALARM
 
 /obj/machinery/firealarm/temperature_expose(exposed_temperature, exposed_volume)
 	..()
-	if(!emagged && detecting && exposed_temperature > T0C + 200)
+	if(can_perform_machine_function(MACHINE_FUNCTION_POWER) && !emagged && detecting && exposed_temperature > T0C + 200)
 		alarm()			// added check of detector status here
 
 /obj/machinery/firealarm/attack_ai(mob/user)
@@ -218,6 +218,7 @@ FIRE ALARM
 		return
 	WRENCH_UNANCHOR_WALL_MESSAGE
 	new /obj/item/mounted/frame/firealarm(get_turf(user))
+	drop_machine_components()
 	qdel(src)
 
 /obj/machinery/firealarm/take_damage(damage_amount, damage_type = BRUTE, damage_flag = 0, sound_effect = 1, attack_dir)
@@ -247,10 +248,11 @@ FIRE ALARM
 			if(!disassembled)
 				I.obj_integrity = I.max_integrity * 0.5
 		new /obj/item/stack/cable_coil(loc, 3)
+	drop_machine_components()
 	qdel(src)
 
 /obj/machinery/firealarm/proc/update_fire_light(fire)
-	if(stat & NOPOWER)
+	if(stat & NOPOWER || !module_enabled(MACHINE_COMPONENT_LED))
 		set_light(0)
 		return
 	else if(SSsecurity_level.get_current_level_as_number() == SEC_LEVEL_EPSILON)
@@ -266,7 +268,7 @@ FIRE ALARM
 
 /obj/machinery/firealarm/proc/update_fire_sound(fire)
 	var/area/A = get_area(src)
-	if(stat & NOPOWER)
+	if(!A?.fire || !module_enabled(MACHINE_COMPONENT_SPEAKER) || stat & NOPOWER)
 		GLOB.firealarm_soundloop.stop(src, TRUE)
 	else if(A.fire)
 		GLOB.firealarm_soundloop.start(src)
@@ -323,7 +325,7 @@ FIRE ALARM
 	. += "It shows the alert level as: <B><U>[capitalize(SSsecurity_level.get_current_level_as_text())]</U></B>."
 
 /obj/machinery/firealarm/proc/reset()
-	if(!working || !report_fire_alarms)
+	if(!can_perform_machine_function(MACHINE_FUNCTION_PROCESS) || !working || !report_fire_alarms)
 		return
 	var/area/A = get_area(src)
 	A.firereset(src)
@@ -362,3 +364,15 @@ Just a object used in constructing fire alarms
 #undef FIRE_ALARM_FRAME
 #undef FIRE_ALARM_UNWIRED
 #undef FIRE_ALARM_READY
+
+/obj/machinery/firealarm/after_module_sample(readiness_changed)
+	var/area/zone = get_area(src)
+	update_fire_light(zone?.fire)
+	update_fire_sound()
+
+/obj/machinery/alarm/after_module_sample(readiness_changed)
+	var/area/zone = get_area(src)
+	if(zone?.fire && !(stat & NOPOWER))
+		GLOB.firealarm_soundloop.start(src)
+	else
+		GLOB.firealarm_soundloop.stop(src)

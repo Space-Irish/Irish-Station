@@ -22,6 +22,7 @@
 #define AIRLOCK_CLOSING	2
 #define AIRLOCK_OPEN	3
 #define AIRLOCK_OPENING	4
+#define AIRLOCK_ELECTRIFIED_MOTION_DAMAGE_CHANCE 2
 #define AIRLOCK_DENY	5
 #define AIRLOCK_EMAG	6
 
@@ -239,7 +240,7 @@ GLOBAL_LIST_EMPTY(airlock_emissive_underlays)
 		update_icon()
 
 /obj/machinery/door/airlock/bumpopen(mob/living/user) //Airlocks now zap you when you 'bump' them open when they're electrified. --NeoFite
-	if(!issilicon(usr))
+	if(!issilicon(user))
 		if(isElectrified())
 			if(shockCooldown <= world.time)
 				if(shock(user, 100))
@@ -252,9 +253,7 @@ GLOBAL_LIST_EMPTY(airlock_emissive_underlays)
 	..(user)
 
 /obj/machinery/door/airlock/proc/isElectrified()
-	if(electrified_until != 0)
-		return 1
-	return 0
+	return electrified_until && arePowerSystemsOn()
 
 /obj/machinery/door/airlock/proc/canAIControl()
 	return ((aiControlDisabled != AICONTROLDISABLED_ON) && (!isAllPowerLoss()))
@@ -263,6 +262,8 @@ GLOBAL_LIST_EMPTY(airlock_emissive_underlays)
 	return ((aiControlDisabled == AICONTROLDISABLED_ON) && (!hackProof) && (!isAllPowerLoss()) && user.mind?.special_role)
 
 /obj/machinery/door/airlock/proc/arePowerSystemsOn()
+	if(!can_perform_machine_function(MACHINE_FUNCTION_POWER))
+		return FALSE
 	if(stat & (NOPOWER|BROKEN))
 		return 0
 	return (main_power_lost_until==0 || backup_power_lost_until==0)
@@ -342,9 +343,19 @@ GLOBAL_LIST_EMPTY(airlock_emissive_underlays)
 		electrified_until = duration == -1 ? -1 : world.time + duration SECONDS
 		if(duration != -1)
 			electrified_timer = addtimer(CALLBACK(src, PROC_REF(electrify), 0), duration SECONDS, TIMER_UNIQUE | TIMER_STOPPABLE)
+	if(electrified_until)
+		check_electrified_fuse()
 	if(feedback && message)
 		to_chat(user, message)
 	diag_hud_set_electrified()
+
+/// Factory modules are lazy. Resolve protection as soon as the wire goes live.
+/obj/machinery/door/airlock/proc/check_electrified_fuse()
+	if(!isElectrified())
+		return
+	materialize_modules()
+	if(module_by_id(MACHINE_COMPONENT_FUSE))
+		on_machine_component_changed()
 
 // shock user with probability prb (if all connections & power are working)
 // returns 1 if shocked, 0 otherwise
@@ -354,7 +365,7 @@ GLOBAL_LIST_EMPTY(airlock_emissive_underlays)
 		return FALSE
 	if(shockCooldown > world.time)
 		return FALSE	//Already shocked someone recently?
-	if(..())
+	if(..(user, prb, isElectrified() ? required_voltage : 0))
 		shockCooldown = world.time + 1 SECONDS //Time must be lowered from 2 seconds due to bump, bump was only 1 second.
 		return TRUE
 	else
@@ -484,7 +495,7 @@ GLOBAL_LIST_EMPTY(airlock_emissive_underlays)
 			else if(obj_integrity < (0.75 * max_integrity))
 				damag_overlay = get_airlock_overlay("sparks_damaged", overlays_file)
 				damag_underlay = get_airlock_emissive_underlay("sparks_damaged_lightmask", overlays_file)
-			if(lights && arePowerSystemsOn())
+			if(lights && arePowerSystemsOn() && module_enabled(MACHINE_COMPONENT_LED))
 				if(locked)
 					lights_overlay = get_airlock_overlay("lights_bolts", overlays_file)
 					lights_underlay = get_airlock_emissive_underlay("lights_bolts_lightmask", overlays_file)
@@ -522,8 +533,9 @@ GLOBAL_LIST_EMPTY(airlock_emissive_underlays)
 				damag_underlay = get_airlock_emissive_underlay("sparks_damaged_lightmask", overlays_file)
 			if(welded)
 				weld_overlay = get_airlock_overlay("welded", overlays_file)
-			lights_overlay = get_airlock_overlay("lights_denied", overlays_file)
-			lights_underlay = get_airlock_emissive_underlay("lights_denied_lightmask", overlays_file)
+			if(module_enabled(MACHINE_COMPONENT_LED))
+				lights_overlay = get_airlock_overlay("lights_denied", overlays_file)
+				lights_underlay = get_airlock_emissive_underlay("lights_denied_lightmask", overlays_file)
 			if(note)
 				note_overlay = get_airlock_overlay(notetype, note_overlay_file)
 
@@ -560,7 +572,7 @@ GLOBAL_LIST_EMPTY(airlock_emissive_underlays)
 				filling_overlay = get_airlock_overlay("[airlock_material]_closing", overlays_file)
 			else
 				filling_overlay = get_airlock_overlay("fill_closing", icon)
-			if(lights && arePowerSystemsOn())
+			if(lights && arePowerSystemsOn() && module_enabled(MACHINE_COMPONENT_LED))
 				lights_overlay = get_airlock_overlay("lights_closing", overlays_file)
 				lights_underlay = get_airlock_emissive_underlay("lights_closing_lightmask", overlays_file)
 			if(panel_open)
@@ -575,7 +587,7 @@ GLOBAL_LIST_EMPTY(airlock_emissive_underlays)
 		if(AIRLOCK_OPEN)
 			frame_overlay = get_airlock_overlay(open_icon_state, icon)
 			// SS220 ADDITION - START
-			if(lights && arePowerSystemsOn())
+			if(lights && arePowerSystemsOn() && module_enabled(MACHINE_COMPONENT_LED))
 				lights_overlay = get_airlock_overlay("lights_poweron_open", overlays_file)
 				lights_underlay = get_airlock_emissive_underlay("lights_poweron_open_lightmask", overlays_file)
 			// SS220 ADDITION - END
@@ -601,7 +613,7 @@ GLOBAL_LIST_EMPTY(airlock_emissive_underlays)
 				filling_overlay = get_airlock_overlay("[airlock_material]_opening", overlays_file)
 			else
 				filling_overlay = get_airlock_overlay("fill_opening", icon)
-			if(lights && arePowerSystemsOn())
+			if(lights && arePowerSystemsOn() && module_enabled(MACHINE_COMPONENT_LED))
 				lights_overlay = get_airlock_overlay("lights_opening", overlays_file)
 				lights_underlay = get_airlock_emissive_underlay("lights_opening_lightmask", overlays_file)
 			if(panel_open)
@@ -672,7 +684,8 @@ GLOBAL_LIST_EMPTY(airlock_emissive_underlays)
 		if("deny")
 			if(stat == CONSCIOUS)
 				update_icon(AIRLOCK_DENY)
-				playsound(src, doorDeni, 50, FALSE, 3)
+				if(module_enabled(MACHINE_COMPONENT_SPEAKER))
+					playsound(src, doorDeni, 50, FALSE, 3)
 				addtimer(CALLBACK(src, PROC_REF(handle_deny_end)), 0.6 SECONDS)
 
 /obj/machinery/door/airlock/proc/handle_deny_end()
@@ -854,7 +867,7 @@ GLOBAL_LIST_EMPTY(airlock_emissive_underlays)
 		shock(user, 100)
 
 /obj/machinery/door/airlock/attack_hand(mob/user)
-	if(shock_user(user, 100))
+	if(module_shock(user) || shock_user(user, 100))
 		return
 	if(headbutt_airlock(user))
 		return // Smack that head against that airlock
@@ -1314,11 +1327,21 @@ GLOBAL_LIST_EMPTY(airlock_emissive_underlays)
 			if(density && !open(1))
 				to_chat(user, SPAN_WARNING("Despite your attempts, [src] refuses to open."))
 
+/// Called once after all movement checks, never on a bump or an idle power sample.
+/obj/machinery/door/airlock/proc/check_electrified_motion()
+	if(!isElectrified())
+		return
+	var/obj/item/machinery_component/fuse/fitted = module_by_id(MACHINE_COMPONENT_FUSE)
+	if(fitted && module_connected(fitted) && get_component_setting(fitted, "enabled", TRUE))
+		return
+	if(prob(AIRLOCK_ELECTRIFIED_MOTION_DAMAGE_CHANCE))
+		damage_random_module(connected_only = TRUE)
+
 /obj/machinery/door/airlock/open(forced=0)
 	if(operating || welded || locked || emagged)
 		return 0
 	if(!forced)
-		if(!arePowerSystemsOn() || wires.is_cut(WIRE_OPEN_DOOR))
+		if(!can_perform_machine_function(MACHINE_FUNCTION_ACTUATE) || !arePowerSystemsOn() || wires.is_cut(WIRE_OPEN_DOOR))
 			return 0
 	use_power(360)	//360 W seems much more appropriate for an actuator moving an industrial door capable of crushing people
 	if(forced)
@@ -1335,6 +1358,7 @@ GLOBAL_LIST_EMPTY(airlock_emissive_underlays)
 		return TRUE
 	SEND_SIGNAL(src, COMSIG_AIRLOCK_OPEN)
 	operating = DOOR_OPENING
+	check_electrified_motion()
 	recalculate_atmos_connectivity()
 	update_icon(AIRLOCK_OPENING, 1)
 	sleep(1)
@@ -1342,7 +1366,7 @@ GLOBAL_LIST_EMPTY(airlock_emissive_underlays)
 	if(width > 1)
 		set_fillers_opacity(0)
 	update_freelook_sight()
-	sleep(4)
+	sleep(forced ? 4 : module_duration(6) - 2)
 	density = FALSE
 	if(width > 1)
 		set_fillers_density(FALSE)
@@ -1360,7 +1384,7 @@ GLOBAL_LIST_EMPTY(airlock_emissive_underlays)
 	if(!forced)
 		//despite the name, this wire is for general door control.
 		//Bolts are already covered by the check for locked, above
-		if(!arePowerSystemsOn() || wires.is_cut(WIRE_OPEN_DOOR))
+		if(!can_perform_machine_function(MACHINE_FUNCTION_ACTUATE) || !arePowerSystemsOn() || wires.is_cut(WIRE_OPEN_DOOR))
 			return
 	if(safe)
 		for(var/turf/turf in locs)
@@ -1380,6 +1404,7 @@ GLOBAL_LIST_EMPTY(airlock_emissive_underlays)
 
 	SEND_SIGNAL(src, COMSIG_AIRLOCK_CLOSE)
 	operating = DOOR_CLOSING
+	check_electrified_motion()
 	update_icon(AIRLOCK_CLOSING, 1)
 	layer = CLOSED_DOOR_LAYER
 	if(!override)
@@ -1388,7 +1413,7 @@ GLOBAL_LIST_EMPTY(airlock_emissive_underlays)
 	if(width > 1)
 		set_fillers_density(TRUE)
 	if(!override)
-		sleep(4)
+		sleep(forced ? 4 : module_duration(6) - 2)
 	if(!safe)
 		crush()
 	if((visible && !glass) || polarized_on)
@@ -1526,13 +1551,16 @@ GLOBAL_LIST_EMPTY(airlock_emissive_underlays)
 	prying_so_hard = FALSE
 
 /obj/machinery/door/airlock/power_change() //putting this is obj/machinery/door itself makes non-airlock doors turn invisible for some reason
-	if(!..())
+	. = ..()
+	if(!.)
 		return
-	if(stat & NOPOWER)
-		// If we lost power, disable electrification
-		// Keeping door lights on, runs on internal battery or something.
+	// The fault remains armed behind a blown fuse until reset or timed out.
+	if((stat & NOPOWER) && module_voltage_in_range())
 		electrified_until = 0
-	update_icon()
+	else if(electrified_until && !(stat & NOPOWER))
+		check_electrified_fuse()
+	if(hud_list?[DIAG_AIRLOCK_HUD])
+		diag_hud_set_electrified()
 
 /obj/machinery/door/airlock/proc/prison_open()
 	if(emagged)
@@ -1549,9 +1577,7 @@ GLOBAL_LIST_EMPTY(airlock_emissive_underlays)
 		safe = FALSE //DOOR CRUSH
 		close()
 		lock() //Bolt it!
-		electrified_until = -1  //Shock it!
-		if(origin)
-			shockedby += "\[[all_timestamps()]\][origin](ckey:[origin.ckey])"
+		electrify(-1, origin)
 
 /obj/machinery/door/airlock/disable_lockdown()
 	// Must be powered and have working AI wire.
@@ -1576,6 +1602,7 @@ GLOBAL_LIST_EMPTY(airlock_emissive_underlays)
 
 /obj/machinery/door/airlock/deconstruct(disassembled = TRUE, mob/user)
 	if(!(flags & NODECONSTRUCT))
+		drop_machine_components()
 		var/obj/structure/door_assembly/DA
 		if(assemblytype)
 			DA = new assemblytype(loc, dir)
@@ -1693,7 +1720,7 @@ GLOBAL_LIST_EMPTY(airlock_emissive_underlays)
 	if(command_completed(cur_command))
 		cur_command = null
 	else
-		START_PROCESSING(SSmachines, src)
+		start_machine_processing()
 
 /obj/machinery/door/airlock/proc/do_command(command)
 	if(command_running)
@@ -1788,6 +1815,7 @@ GLOBAL_LIST_EMPTY(airlock_emissive_underlays)
 #undef AIRLOCK_CLOSING
 #undef AIRLOCK_OPEN
 #undef AIRLOCK_OPENING
+#undef AIRLOCK_ELECTRIFIED_MOTION_DAMAGE_CHANCE
 #undef AIRLOCK_DENY
 #undef AIRLOCK_EMAG
 

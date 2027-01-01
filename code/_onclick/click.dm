@@ -96,9 +96,14 @@
 	if(modifiers["shift"])
 		ShiftClickOn(A, modifiers)
 		return
-	if(modifiers["alt"]) // alt and alt-gr (rightalt)
-		AltClickOn(A, modifiers)
-		return
+	if(modifiers["alt"])
+		// Pass disassembly through the normal item chain, including reach and cooldown checks.
+		var/obj/machinery/machine = A
+		var/obj/item/tool = get_active_hand()
+		var/service_tool = tool?.tool_behaviour == TOOL_CROWBAR || (tool?.tool_behaviour == TOOL_WIRECUTTER && istype(machine) && !machine.get_internal_wires())
+		if(!istype(machine) || !machine.module_layout || !service_tool || !machine.module_panel_accessible() || in_throw_mode)
+			AltClickOn(A, modifiers)
+			return
 	if(modifiers["ctrl"])
 		CtrlClickOn(A, modifiers)
 		return

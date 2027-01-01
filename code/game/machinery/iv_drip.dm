@@ -20,7 +20,7 @@
 	if(IV)
 		IV.forceMove(src)
 		bag = IV
-		START_PROCESSING(SSmachines, src)
+		start_machine_processing()
 		update_icon(UPDATE_OVERLAYS)
 
 /obj/machinery/iv_drip/process()
@@ -52,7 +52,7 @@
 			to_chat(user, SPAN_WARNING("There's no IV bag connected to [src]!"))
 			return
 		bag.mob_act(target, user)
-		START_PROCESSING(SSmachines, src)
+		start_machine_processing()
 
 /obj/machinery/iv_drip/attack_hand(mob/user)
 	if(bag)
@@ -75,7 +75,7 @@
 		bag.update_iv_type()
 		to_chat(user, SPAN_NOTICE("You attach [used] to [src]."))
 		update_icon(UPDATE_OVERLAYS)
-		START_PROCESSING(SSmachines, src)
+		start_machine_processing()
 		return ITEM_INTERACT_COMPLETE
 	else if(bag && istype(used, /obj/item/reagent_containers))
 		var/obj/item/reagent_containers/container = used

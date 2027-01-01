@@ -419,6 +419,10 @@
 
 	return ..()
 
+/obj/machinery/power/apc/after_module_sample(readiness_changed)
+	if(readiness_changed && machine_powernet)
+		update()
+
 /obj/machinery/power/apc/AltClick(mob/user)
 	if(Adjacent(user))
 		togglelock(user)
@@ -434,7 +438,7 @@
 
 // attack with hand - remove cell (if cover open) or interact with the APC
 /obj/machinery/power/apc/attack_hand(mob/user)
-	if(!user)
+	if(!user || module_shock(user))
 		return
 
 	add_fingerprint(user)
@@ -539,7 +543,7 @@
 	return data
 
 /obj/machinery/power/apc/proc/update()
-	if(operating && !shorted)
+	if(operating && !shorted && modules_ready)
 		machine_powernet.set_power_channel(PW_CHANNEL_LIGHTING, (lighting_channel > APC_CHANNEL_SETTING_AUTO_OFF))
 		machine_powernet.set_power_channel(PW_CHANNEL_EQUIPMENT, (equipment_channel > APC_CHANNEL_SETTING_AUTO_OFF))
 		machine_powernet.set_power_channel(PW_CHANNEL_ENVIRONMENT, (environment_channel > APC_CHANNEL_SETTING_AUTO_OFF))

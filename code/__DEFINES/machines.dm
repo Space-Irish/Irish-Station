@@ -142,3 +142,52 @@
 #define PLASMAGLASS_SOLAR_MULT 1.7
 #define PLASMARGLASS_SOLAR_MULT 1.8
 #define PLASTITANIUMGLASS_SOLAR_MULT 2.4
+
+// Core modular machinery system. Components are physical items stored inside a
+// machine and can be installed, removed, damaged and diagnosed independently.
+#define MACHINE_COMPONENT_POWER "power"
+#define MACHINE_COMPONENT_REGULATOR "regulator"
+#define MACHINE_COMPONENT_FUSE "fuse"
+#define MACHINE_COMPONENT_BUS "bus"
+#define MACHINE_COMPONENT_PROCESSOR "processor"
+#define MACHINE_COMPONENT_MEMORY "memory"
+#define MACHINE_COMPONENT_ACTUATOR "actuator"
+#define MACHINE_COMPONENT_SENSOR "sensor"
+#define MACHINE_COMPONENT_NETWORK "network"
+#define MACHINE_COMPONENT_ACCESS "access"
+#define MACHINE_COMPONENT_COOLING "cooling"
+#define MACHINE_COMPONENT_DISTRIBUTOR "distributor"
+
+#define MACHINE_COMPONENT_SCREEN "screen"
+#define MACHINE_COMPONENT_LED "led"
+#define MACHINE_COMPONENT_PRESSURE "pressure"
+#define MACHINE_COMPONENT_GAS "gas"
+#define MACHINE_COMPONENT_TEMPERATURE "temperature"
+#define MACHINE_COMPONENT_SPEAKER "speaker"
+
+#define MACHINE_FUNCTION_POWER "power"
+#define MACHINE_FUNCTION_PROCESS "process"
+#define MACHINE_FUNCTION_DATA "data"
+#define MACHINE_FUNCTION_MEMORY "memory"
+#define MACHINE_FUNCTION_ACTUATE "actuate"
+#define MACHINE_FUNCTION_SENSE "sense"
+#define MACHINE_FUNCTION_NETWORK "network"
+#define MACHINE_FUNCTION_ACCESS "access"
+#define MACHINE_FUNCTION_DISTRIBUTE "distribute"
+
+#define MODULE_INTACT 2
+#define MODULE_VOLTAGE_TOLERANCE 4
+#define MODULE_SPEED_LOSS_PER_VOLT 5
+#define MODULE_DAMAGED 1
+#define MODULE_DESTROYED 0
+
+// Additional slots beyond the standard regulator, fuse, bus and memory.
+#define MODULE_SLOT_ACTUATOR (1<<0)
+#define MODULE_SLOT_SCREEN (1<<1)
+#define MODULE_SLOT_LED (1<<2)
+#define MODULE_SLOT_SPEAKER (1<<3)
+#define MODULE_SLOT_PRESSURE (1<<4)
+#define MODULE_SLOT_GAS (1<<5)
+#define MODULE_SLOT_TEMPERATURE (1<<6)
+#define MODULE_SLOT_TRIPLE_POWER (1<<7)
+#define MODULE_SLOT_ACCESS (1<<8)

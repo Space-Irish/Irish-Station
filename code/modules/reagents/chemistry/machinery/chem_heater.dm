@@ -40,7 +40,7 @@
 	..()
 	if(stat & (NOPOWER|BROKEN))
 		return
-	if(on)
+	if(on && module_enabled(MACHINE_COMPONENT_TEMPERATURE))
 		if(beaker)
 			if(!beaker.reagents.total_volume)
 				on = FALSE

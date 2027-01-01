@@ -43,7 +43,7 @@
 
 /obj/machinery/sleeper/power_change()
 	..() //we don't check parent return here because we also care about BROKEN
-	if(!(stat & (BROKEN|NOPOWER)))
+	if(module_enabled(MACHINE_COMPONENT_LED) && !(stat & (BROKEN|NOPOWER)))
 		set_light(2)
 	else
 		set_light(0)
@@ -156,7 +156,7 @@
 	ui_interact(user)
 
 /obj/machinery/sleeper/attack_hand(mob/user)
-	if(stat & (NOPOWER|BROKEN))
+	if(!modules_ready || (stat & (NOPOWER|BROKEN)))
 		return
 
 	if(panel_open)
@@ -284,7 +284,7 @@
 	if(panel_open)
 		to_chat(usr, SPAN_NOTICE("Close the maintenance panel first."))
 		return
-	if(stat & (NOPOWER|BROKEN))
+	if(!modules_ready || (stat & (NOPOWER|BROKEN)))
 		return
 
 	. = TRUE
@@ -332,6 +332,8 @@
 			return ITEM_INTERACT_COMPLETE
 
 	if(istype(used, /obj/item/grab))
+		if(!is_operational())
+			return ITEM_INTERACT_COMPLETE
 		var/obj/item/grab/G = used
 		if(panel_open)
 			to_chat(user, SPAN_BOLDNOTICE("Close the maintenance panel first."))
@@ -355,7 +357,7 @@
 				to_chat(user, SPAN_BOLDNOTICE("The sleeper is already occupied!"))
 				return ITEM_INTERACT_COMPLETE
 
-			if(!G || !G.affecting)
+			if(!is_operational() || panel_open || !G || !G.affecting)
 				return ITEM_INTERACT_COMPLETE
 
 			var/mob/M = G.affecting
@@ -445,6 +447,8 @@
 	update_icon(UPDATE_ICON_STATE|UPDATE_OVERLAYS)
 	// eject trash the occupant dropped
 	for(var/atom/movable/A in contents - component_parts - list(beaker))
+		if(istype(A, /obj/item/machinery_component))
+			continue
 		A.forceMove(loc)
 	SStgui.update_uis(src)
 
@@ -521,6 +525,8 @@
 		SStgui.update_uis(src)
 
 /obj/machinery/sleeper/proc/permitted_check(atom/movable/O, mob/user)
+	if(!is_operational())
+		return FALSE
 	if(O.loc == user) //no you can't pull things out of your ass
 		return
 	if(user.incapacitated()) //are you cuffed, dying, lying, stunned or other

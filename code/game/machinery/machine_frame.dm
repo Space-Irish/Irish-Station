@@ -19,6 +19,8 @@
 
 	var/obj/item/circuitboard/circuit = null
 	var/list/components = null
+	/// Modular components inserted before the frame is completed.
+	var/list/modular_components = null
 	var/list/req_components = null
 	var/state = MACHINE_FRAME_EMPTY
 	var/frame_type = "machine"
@@ -33,6 +35,10 @@
 		if(circuit)
 			circuit.forceMove(loc)
 			circuit = null
+		if(length(modular_components))
+			for(var/obj/item/machinery_component/component in modular_components)
+				component.forceMove(loc)
+			modular_components.Cut()
 	return ..()
 
 /obj/structure/machine_frame/obj_break(damage_flag)
@@ -43,6 +49,23 @@
 	for(var/path in req_components)
 		amt += req_components[path]
 	return amt
+
+/obj/structure/machine_frame/proc/can_accept_modular_component(obj/item/machinery_component/component)
+	if(!component)
+		return FALSE
+	if(!ispath(circuit.build_path, /obj/machinery))
+		return FALSE
+	var/obj/machinery/machine_type = circuit.build_path
+	var/list/modular_component_slots = machine_slots_for_layout(initial(machine_type.module_layout))
+	for(var/component_type in modular_component_slots)
+		if(!istype(component, component_type))
+			continue
+		var/component_count = 0
+		for(var/obj/item/machinery_component/installed_component in modular_components)
+			if(istype(installed_component, component_type))
+				component_count++
+		return component_count < modular_component_slots[component_type]
+	return FALSE
 
 /obj/structure/machine_frame/examine(mob/user)
 	. = ..()
@@ -62,7 +85,9 @@
 		extra_desc = null
 		return
 	if(!req_components)
-		extra_desc = "Does not require any more components."
+		extra_desc = "Does not require any more standard components."
+		if(length(modular_components))
+			extra_desc += " Modular components installed: [length(modular_components)]."
 		return
 
 	var/list/needed_components = list()
@@ -73,9 +98,13 @@
 		needed_components += "[amt] [component.name]\s"
 
 	if(!length(needed_components))
-		extra_desc = "Does not require any more components."
+		extra_desc = "Does not require any more standard components."
+		if(length(modular_components))
+			extra_desc += " Modular components installed: [length(modular_components)]."
 		return
 	extra_desc = "Requires [english_list(needed_components)]."
+	if(length(modular_components))
+		extra_desc += " Modular components installed: [length(modular_components)]."
 
 /obj/structure/machine_frame/update_icon_state()
 	. = ..()
@@ -134,6 +163,7 @@
 					P.forceMove(src)
 					state = MACHINE_FRAME_CIRCUITBOARD
 					components = list()
+					modular_components = list()
 					req_components = circuit.req_components?.Copy()
 					update_appearance(UPDATE_NAME|UPDATE_DESC|UPDATE_ICON_STATE)
 				else
@@ -142,6 +172,17 @@
 
 		if(MACHINE_FRAME_CIRCUITBOARD)
 			// see crowbar_act()
+			if(istype(P, /obj/item/machinery_component))
+				var/obj/item/machinery_component/component = P
+				if(!can_accept_modular_component(component))
+					to_chat(user, SPAN_WARNING("This frame has no free slot for [component]."))
+					return ITEM_INTERACT_COMPLETE
+				if(!user.transfer_item_to(component, src))
+					return ITEM_INTERACT_COMPLETE
+				modular_components += component
+				to_chat(user, SPAN_NOTICE("You install [component] into the unfinished machine."))
+				update_appearance(UPDATE_DESC)
+				return ITEM_INTERACT_COMPLETE
 
 			if(istype(P, /obj/item/storage/part_replacer) && length(P.contents) && get_req_components_amt())
 				var/obj/item/storage/part_replacer/replacer = P
@@ -223,15 +264,18 @@
 	state = MACHINE_FRAME_WIRED
 	circuit.forceMove(loc)
 	circuit = null
-	if(length(components) == 0)
+	if(length(components) == 0 && !length(modular_components))
 		to_chat(user, SPAN_NOTICE("You remove the circuit board."))
 	else
 		to_chat(user, SPAN_NOTICE("You remove the circuit board and other components."))
 		for(var/obj/item/comp in components)
 			comp.forceMove(loc)
+		for(var/obj/item/machinery_component/component in modular_components)
+			component.forceMove(loc)
 
 	req_components = null
 	components = null
+	modular_components = null
 	update_appearance(UPDATE_NAME|UPDATE_DESC|UPDATE_ICON_STATE)
 
 
@@ -256,9 +300,18 @@
 		qdel(O)
 	new_machine.component_parts = list()
 	for(var/obj/O in src)
+		if(istype(O, /obj/item/machinery_component))
+			continue
 		O.moveToNullspace()
 		new_machine.component_parts += O
+	for(var/obj/item/machinery_component/component in modular_components)
+		if(new_machine.can_install_machine_component(component))
+			component.forceMove(new_machine)
+		else
+			component.forceMove(loc)
+	modular_components.Cut()
 	circuit.moveToNullspace()
+	new_machine.on_machine_component_changed()
 	new_machine.RefreshParts()
 	qdel(src)
 

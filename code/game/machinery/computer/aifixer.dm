@@ -9,6 +9,9 @@
 
 	light_color = LIGHT_COLOR_PURPLE
 
+/obj/machinery/computer/aifixer/module_panel_accessible()
+	return ..() && (!occupant || (stat & BROKEN))
+
 /obj/machinery/computer/aifixer/screwdriver_act(mob/user, obj/item/I)
 	if(occupant)
 		if(stat & BROKEN)

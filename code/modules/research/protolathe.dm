@@ -20,6 +20,7 @@ Note: Must be placed west/left of and R&D console to function.
 		"Medical",
 		"Mining",
 		"Miscellaneous",
+		"Modular Components",
 		"Power",
 		"Stock Parts",
 		"Weapons"
@@ -113,3 +114,107 @@ Note: Must be placed west/left of and R&D console to function.
 		reagents.trans_to(G, G.reagents.maximum_volume)
 	materials.retrieve_all()
 	default_deconstruction_crowbar(user, I)
+
+/datum/design/machinery_regulator
+	name = "Electricity Regulator"
+	id = "machine_regulator"
+	build_type = PROTOLATHE
+	materials = list(MAT_METAL = 1000, MAT_GOLD = 200)
+	build_path = /obj/item/machinery_component/electricity_regulator
+	category = list("Modular Components")
+
+/datum/design/machinery_fuse
+	name = "Machine Fuse"
+	id = "machine_fuse"
+	build_type = PROTOLATHE
+	materials = list(MAT_METAL = 1000, MAT_GOLD = 100, MAT_GLASS = 200)
+	build_path = /obj/item/machinery_component/fuse
+	category = list("Modular Components")
+
+/datum/design/machinery_data_bus
+	name = "Machine Data Bus"
+	id = "machine_data_bus"
+	build_type = PROTOLATHE
+	materials = list(MAT_METAL = 200, MAT_GOLD = 200, MAT_PLASTIC = 100)
+	build_path = /obj/item/machinery_component/data_bus
+	category = list("Modular Components")
+
+/datum/design/machinery_memory
+	name = "Machine Memory Block"
+	id = "machine_memory"
+	build_type = PROTOLATHE
+	materials = list(MAT_METAL = 1000, MAT_GOLD = 200, MAT_DIAMOND = 200)
+	build_path = /obj/item/machinery_component/memory_block
+	category = list("Modular Components")
+
+/datum/design/machinery_actuator
+	name = "Machine Motor"
+	id = "machine_actuator"
+	build_type = PROTOLATHE
+	materials = list(MAT_METAL = 1000, MAT_GOLD = 500)
+	build_path = /obj/item/machinery_component/actuator
+	category = list("Modular Components")
+
+/datum/design/machinery_sensor
+	name = "Machine Sensor Array"
+	id = "machine_sensor"
+	build_type = PROTOLATHE
+	materials = list(MAT_METAL = 1000, MAT_GOLD = 200, MAT_DIAMOND = 100)
+	build_path = /obj/item/machinery_component/sensor
+	category = list("Modular Components")
+
+/datum/design/machinery_access_scanner
+	name = "Machine Access Scanner"
+	id = "machine_access_scanner"
+	build_type = PROTOLATHE
+	materials = list(MAT_METAL = 1000, MAT_GOLD = 200, MAT_DIAMOND = 100)
+	build_path = /obj/item/machinery_component/access_scanner
+	category = list("Modular Components")
+
+/datum/design/machinery_screen
+	name = "Machine display screen"
+	id = "machine_screen"
+	build_type = PROTOLATHE
+	materials = list(MAT_METAL = 500, MAT_GOLD = 200, MAT_DIAMOND = 100, MAT_GLASS = 200)
+	build_path = /obj/item/machinery_component/screen
+	category = list("Modular Components")
+
+/datum/design/machinery_led
+	name = "Machine status LED"
+	id = "machine_led"
+	build_type = PROTOLATHE
+	materials = list(MAT_METAL = 200, MAT_GOLD = 100, MAT_DIAMOND = 50, MAT_GLASS = 100)
+	build_path = /obj/item/machinery_component/led
+	category = list("Modular Components")
+
+/datum/design/machinery_pressure
+	name = "Machine pressure sensor"
+	id = "machine_pressure"
+	build_type = PROTOLATHE
+	materials = list(MAT_METAL = 500, MAT_GOLD = 200)
+	build_path = /obj/item/machinery_component/pressure
+	category = list("Modular Components")
+
+/datum/design/machinery_gas
+	name = "Machine gas sensor"
+	id = "machine_gas"
+	build_type = PROTOLATHE
+	materials = list(MAT_METAL = 500, MAT_GOLD = 200)
+	build_path = /obj/item/machinery_component/gas
+	category = list("Modular Components")
+
+/datum/design/machinery_temperature
+	name = "Machine temperature sensor"
+	id = "machine_temperature"
+	build_type = PROTOLATHE
+	materials = list(MAT_METAL = 500, MAT_GOLD = 200)
+	build_path = /obj/item/machinery_component/temperature
+	category = list("Modular Components")
+
+/datum/design/machinery_speaker
+	name = "Machine speaker"
+	id = "machine_speaker"
+	build_type = PROTOLATHE
+	materials = list(MAT_METAL = 500, MAT_GOLD = 200)
+	build_path = /obj/item/machinery_component/speaker
+	category = list("Modular Components")

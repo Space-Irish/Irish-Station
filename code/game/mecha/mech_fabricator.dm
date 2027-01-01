@@ -174,7 +174,7 @@
   * * D - The design whose build time to calculate.
   */
 /obj/machinery/mecha_part_fabricator/proc/get_design_build_time(datum/design/D, roundto = 1)
-	return round(initial(D.construction_time) * time_coeff, roundto)
+	return round(module_duration(initial(D.construction_time) * time_coeff), roundto)
 
 /**
   * Returns whether the machine contains enough resources to build the given design.
@@ -220,7 +220,7 @@
 	if(!can_afford_design(D))
 		atom_say("Ошибка: Недостаточно материалов для печати [D.name]!")
 		return
-	if(stat & NOPOWER)
+	if(!is_operational())
 		atom_say("Ошибка: Недостаточно энергии!")
 		return
 

@@ -356,7 +356,7 @@ MAPPING_DIRECTIONAL_HELPERS_CUSTOM(/obj/machinery/shower, 16, -5, 0, 0)
 	M.visible_message("<span_class='notice'>[M] turns [src] [on ? "on" : "off"].</span>",
 					"<span_class='notice'>You turn [src] [on ? "on" : "off"].</span>")
 	if(on)
-		START_PROCESSING(SSmachines, src)
+		start_machine_processing()
 		process()
 		soundloop.start()
 	else

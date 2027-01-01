@@ -133,7 +133,7 @@
 
 /obj/machinery/chem_master/update_overlays()
 	. = ..()
-	if(has_power())
+	if(has_power() && module_enabled(MACHINE_COMPONENT_LED))
 		. += "waitlight"
 
 /obj/machinery/chem_master/blob_act(obj/structure/blob/B)

@@ -156,6 +156,102 @@
 	build_path = /obj/item/airlock_electronics
 	category = list("initial", "Electronics")
 
+/datum/design/machinery_power_input
+	name = "Machine Power Input"
+	id = "machine_power_input"
+	build_type = AUTOLATHE
+	materials = list(MAT_METAL = 100, MAT_GLASS = 50)
+	build_path = /obj/item/machinery_component/power_input
+	category = list("initial", "Electronics")
+
+/datum/design/machinery_regulator
+	name = "Electricity Regulator"
+	id = "machine_regulator"
+	build_type = AUTOLATHE
+	materials = list(MAT_METAL = 120, MAT_GLASS = 100)
+	build_path = /obj/item/machinery_component/electricity_regulator
+	category = list("initial", "Electronics")
+
+/datum/design/machinery_fuse
+	name = "Machine Fuse"
+	id = "machine_fuse"
+	build_type = AUTOLATHE
+	materials = list(MAT_METAL = 50, MAT_GLASS = 50)
+	build_path = /obj/item/machinery_component/fuse
+	category = list("initial", "Electronics")
+
+/datum/design/machinery_data_bus
+	name = "Machine Data Bus"
+	id = "machine_data_bus"
+	build_type = AUTOLATHE
+	materials = list(MAT_METAL = 100, MAT_GLASS = 100)
+	build_path = /obj/item/machinery_component/data_bus
+	category = list("initial", "Electronics")
+
+/datum/design/machinery_processor
+	name = "Machine Control Processor"
+	id = "machine_processor"
+	build_type = AUTOLATHE
+	materials = list(MAT_METAL = 100, MAT_GLASS = 150)
+	build_path = /obj/item/machinery_component/processor
+	category = list("initial", "Electronics")
+
+/datum/design/machinery_memory
+	name = "Machine Memory Block"
+	id = "machine_memory"
+	build_type = AUTOLATHE
+	materials = list(MAT_METAL = 80, MAT_GLASS = 120)
+	build_path = /obj/item/machinery_component/memory_block
+	category = list("initial", "Electronics")
+
+/datum/design/machinery_actuator
+	name = "Machine Actuator"
+	id = "machine_actuator"
+	build_type = AUTOLATHE
+	materials = list(MAT_METAL = 200, MAT_GLASS = 50)
+	build_path = /obj/item/machinery_component/actuator
+	category = list("initial", "Electronics")
+
+/datum/design/machinery_sensor
+	name = "Machine Sensor Array"
+	id = "machine_sensor"
+	build_type = AUTOLATHE
+	materials = list(MAT_METAL = 100, MAT_GLASS = 150)
+	build_path = /obj/item/machinery_component/sensor
+	category = list("initial", "Electronics")
+
+/datum/design/machinery_network
+	name = "Machine Network Interface"
+	id = "machine_network"
+	build_type = AUTOLATHE
+	materials = list(MAT_METAL = 100, MAT_GLASS = 120)
+	build_path = /obj/item/machinery_component/network_interface
+	category = list("initial", "Electronics")
+
+/datum/design/machinery_access_scanner
+	name = "Machine Access Scanner"
+	id = "machine_access_scanner"
+	build_type = AUTOLATHE
+	materials = list(MAT_METAL = 100, MAT_GLASS = 100)
+	build_path = /obj/item/machinery_component/access_scanner
+	category = list("initial", "Electronics")
+
+/datum/design/machinery_power_distributor
+	name = "Machine Power Distributor"
+	id = "machine_power_distributor"
+	build_type = AUTOLATHE
+	materials = list(MAT_METAL = 200, MAT_GLASS = 100)
+	build_path = /obj/item/machinery_component/power_distributor
+	category = list("initial", "Electronics")
+
+/datum/design/machinery_encoder
+	name = "Machine Decoder"
+	id = "machine_encoder"
+	build_type = AUTOLATHE
+	materials = list(MAT_METAL = 150, MAT_GLASS = 150)
+	build_path = /obj/item/machinery_encoder
+	category = list("initial", "Electronics")
+
 /datum/design/firelock_board
 	name = "Firelock Electronics"
 	id = "firelock_board"

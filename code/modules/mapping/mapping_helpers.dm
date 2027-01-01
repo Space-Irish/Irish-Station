@@ -133,6 +133,73 @@
 	door.polarized_glass = TRUE
 	door.id = id
 
+/// Place on the machine's turf. Leave a field null to preserve its existing value.
+/obj/effect/mapping_helpers/machinery_modules
+	name = "machine module settings"
+	icon_state = "polarized_helper"
+	layer = DOOR_HELPER_LAYER
+	late = TRUE
+	/// Optional type path to restrict this helper when multiple devices share a turf.
+	var/target_type
+	/// Regulator setting in whole volts, as on the encoder.
+	var/voltage
+	/// Switches accept 0 (off) or 1 (on).
+	var/data_bus_enabled
+	var/fuse_enabled
+	var/motor_enabled
+	var/screen_enabled
+	var/led_enabled
+	var/speaker_enabled
+	var/pressure_sensor_enabled
+	var/gas_sensor_enabled
+	var/temperature_sensor_enabled
+
+/obj/effect/mapping_helpers/machinery_modules/Initialize(mapload)
+	. = ..()
+	if(!mapload)
+		return INITIALIZE_HINT_QDEL
+
+/obj/effect/mapping_helpers/machinery_modules/LateInitialize()
+	. = ..()
+	var/list/settings = list(
+		MACHINE_COMPONENT_REGULATOR = voltage,
+		MACHINE_COMPONENT_BUS = data_bus_enabled,
+		MACHINE_COMPONENT_FUSE = fuse_enabled,
+		MACHINE_COMPONENT_ACTUATOR = motor_enabled,
+		MACHINE_COMPONENT_SCREEN = screen_enabled,
+		MACHINE_COMPONENT_LED = led_enabled,
+		MACHINE_COMPONENT_SPEAKER = speaker_enabled,
+		MACHINE_COMPONENT_PRESSURE = pressure_sensor_enabled,
+		MACHINE_COMPONENT_GAS = gas_sensor_enabled,
+		MACHINE_COMPONENT_TEMPERATURE = temperature_sensor_enabled,
+	)
+	for(var/id in settings.Copy())
+		var/value = settings[id]
+		if(isnull(value))
+			settings -= id
+			continue
+		var/maximum = id == MACHINE_COMPONENT_REGULATOR ? 240 : 1
+		if(!isnum(value) || value != round(value) || value < 0 || value > maximum)
+			log_world("[src] at [AREACOORD(src)] ignored invalid [id] setting: [value]")
+			settings -= id
+
+	if(length(settings))
+		var/applied = FALSE
+		for(var/obj/target in get_turf(src))
+			if(QDELETED(target) || (target_type && !istype(target, target_type)))
+				continue
+			var/obj/machinery/device
+			if(istype(target, /obj/item/radio/intercom))
+				var/obj/item/radio/intercom/radio = target
+				device = radio.get_module_controller()
+			else if(ismachinery(target))
+				device = target
+			if(device?.module_layout && device.apply_mapped_module_settings(settings))
+				applied = TRUE
+		if(!applied)
+			log_world("[src] at [AREACOORD(src)] found no matching machine modules.")
+	qdel(src)
+
 /obj/effect/mapping_helpers/airlock/locked
 	name = "airlock lock helper"
 	icon_state = "airlock_locked_helper"

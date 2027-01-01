@@ -26,7 +26,7 @@
 			singulo.target = src
 	icon_state = "[icontype]1"
 	active = TRUE
-	START_PROCESSING(SSmachines, src)
+	start_machine_processing()
 	if(user)
 		to_chat(user, SPAN_NOTICE("You activate the beacon."))
 

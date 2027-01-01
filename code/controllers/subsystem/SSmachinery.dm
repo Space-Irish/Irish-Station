@@ -118,7 +118,7 @@ SUBSYSTEM_DEF(machines)
 	while(length(currentrun))
 		var/obj/machinery/thing = currentrun[length(currentrun)]
 		currentrun.len--
-		if(!QDELETED(thing) && thing.process(seconds) != PROCESS_KILL)
+		if(!QDELETED(thing) && ((thing.module_speed_loss && thing.skip_module_tick()) || thing.process(seconds) != PROCESS_KILL))
 			if(prob(MACHINE_FLICKER_CHANCE))
 				thing.flicker()
 		else

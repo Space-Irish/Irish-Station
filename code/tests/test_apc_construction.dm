@@ -27,9 +27,15 @@
 	TEST_ASSERT_LAST_CHATLOG(player, "You insert [the_cell] into [apc_frame]")
 	player.retrieve(crowbar)
 	player.click_on(apc_frame)
+	TEST_ASSERT(apc_frame.opened, "A normal service click closed the APC")
+	player.alt_click_on(apc_frame)
 	TEST_ASSERT_LAST_CHATLOG(player, "You close the cover of [apc_frame].")
 
 	// Now we dismantle it again.
+	apc_frame.panel_open = TRUE
+	player.click_on(apc_frame)
+	TEST_ASSERT_LAST_CHATLOG(player, "No modules are installed in [apc_frame].")
+	apc_frame.panel_open = FALSE
 	apc_frame.cover_locked = FALSE
 	player.click_on(apc_frame)
 	TEST_ASSERT_LAST_CHATLOG(player, "You open the cover of [apc_frame].")
@@ -43,7 +49,7 @@
 	TEST_ASSERT_LAST_CHATLOG(player, "You cut the cables and dismantle the power terminal.")
 	player.put_away(wirecutters)
 	player.retrieve(crowbar)
-	player.click_on(apc_frame)
+	player.alt_click_on(apc_frame)
 	TEST_ASSERT_LAST_CHATLOG(player, "You remove the APC electronics.")
 	player.put_away(crowbar)
 	var/obj/welder = player.spawn_obj_in_hand(/obj/item/weldingtool)

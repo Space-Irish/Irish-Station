@@ -117,7 +117,7 @@
 
 /obj/machinery/recharge_station/update_icon_state()
 	if(occupant)
-		if(!(stat & (NOPOWER|BROKEN)))
+		if(module_enabled(MACHINE_COMPONENT_LED) && !(stat & (NOPOWER|BROKEN)))
 			icon_state = "borgcharger1"
 		else
 			icon_state = "borgcharger2"
@@ -188,6 +188,10 @@
 
 	if(panel_open)
 		to_chat(user, SPAN_WARNING("Close the maintenance panel first."))
+		return
+
+	if(!can_perform_machine_function(MACHINE_FUNCTION_ACTUATE))
+		to_chat(user, SPAN_WARNING("The charging station motor is offline."))
 		return
 
 	var/can_accept_user

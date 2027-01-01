@@ -248,7 +248,7 @@ won't update every console in existence) but it's more of a hassle to do. Also, 
 	SStgui.update_uis(src)
 
 /obj/machinery/computer/rdconsole/proc/start_analyzer_destroy(mob/user)
-	if(!linked_analyzer)
+	if(!linked_analyzer?.is_operational())
 		return
 
 	if(linked_analyzer.busy)
@@ -273,7 +273,7 @@ won't update every console in existence) but it's more of a hassle to do. Also, 
 
 	if(!pointless)
 		var/choice = alert(user, "This item does not raise tech levels. Proceed destroying loaded item anyway?", "Are you sure you want to destroy this item?", "Proceed", "Cancel")
-		if(choice == "Cancel" || !linked_analyzer)
+		if(choice == "Cancel" || !linked_analyzer?.is_operational())
 			return
 		// Prevent remote activation of the scanner, unless you're someone that's supposed to be able to do that.
 		if(!Adjacent(user) && !issilicon(user))
@@ -281,13 +281,14 @@ won't update every console in existence) but it's more of a hassle to do. Also, 
 			return
 
 	linked_analyzer.busy = TRUE
-	add_wait_message("Processing and Updating Database...", DECONSTRUCT_DELAY)
+	var/analysis_time = linked_analyzer.module_duration(DECONSTRUCT_DELAY)
+	add_wait_message("Processing and Updating Database...", analysis_time)
 	flick("s_analyzer_process", linked_analyzer)
-	addtimer(CALLBACK(src, PROC_REF(finish_analyzer), user, temp_tech), DECONSTRUCT_DELAY)
+	addtimer(CALLBACK(src, PROC_REF(finish_analyzer), user, temp_tech), analysis_time)
 
 
 /obj/machinery/computer/rdconsole/proc/start_analyzer_discover(mob/user)
-	if(!linked_analyzer)
+	if(!linked_analyzer?.is_operational())
 		return
 
 	if(linked_analyzer.busy)
@@ -333,6 +334,9 @@ won't update every console in existence) but it's more of a hassle to do. Also, 
 	clear_wait_message()
 	if(!linked_analyzer || !temp_tech)
 		return
+	if(!linked_analyzer.is_operational())
+		linked_analyzer.busy = FALSE
+		return
 
 	var/datum/research/files = get_files()
 	if(!files)
@@ -347,6 +351,8 @@ won't update every console in existence) but it's more of a hassle to do. Also, 
 		linked_analyzer.loaded_item = null
 
 	for(var/obj/I in linked_analyzer.contents)
+		if(istype(I, /obj/item/machinery_component))
+			continue
 		for(var/mob/M in I.contents)
 			M.death()
 		if(istype(I, /obj/item/stack))//Only deconstructs one item in a stack at a time instead of the entire stack
@@ -384,6 +390,9 @@ won't update every console in existence) but it's more of a hassle to do. Also, 
 		to_chat(usr, SPAN_DANGER("Unexpected linked device type."))
 		return
 
+	if(!machine.is_operational())
+		to_chat(usr, SPAN_WARNING("[machine] is offline."))
+		return
 	if(machine.busy)
 		to_chat(usr, SPAN_DANGER("[machine] is busy at the moment."))
 		return
@@ -416,6 +425,7 @@ won't update every console in existence) but it's more of a hassle to do. Also, 
 		time_to_construct = IMPRINTER_DELAY * amount
 	else
 		time_to_construct = PROTOLATHE_CONSTRUCT_DELAY * coeff * being_built.lathe_time_factor * amount ** 0.8
+	time_to_construct = machine.module_duration(time_to_construct)
 
 	if(is_lathe)
 		add_wait_message("Constructing Prototype. Please Wait...", time_to_construct)

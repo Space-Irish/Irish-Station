@@ -101,7 +101,8 @@
 	update_bounds()
 
 /obj/machinery/door/power_change()
-	if(!..())
+	. = ..()
+	if(!.)
 		return
 	update_icon()
 
@@ -127,6 +128,8 @@
 
 /obj/machinery/door/Bumped(atom/AM)
 	. = ..()
+	if(istype(src, /obj/machinery/door/airlock) && (module_shock(AM) || !can_perform_machine_function(MACHINE_FUNCTION_SENSE)))
+		return
 	if(operating || emagged || foam_level || barricaded)
 		return
 	if(ismob(AM))
@@ -269,11 +272,11 @@
 	)
 	add_fingerprint(user)
 
-/obj/machinery/door/proc/try_to_activate_door(mob/user)
+/obj/machinery/door/proc/try_to_activate_door(mob/user, obj/item/card/id/swiped)
 	add_fingerprint(user)
 	if(operating || emagged || foam_level || barricaded)
 		return
-	if(requiresID() && (allowed(user) || user.can_advanced_admin_interact()))
+	if(requiresID() && ((swiped ? check_access(swiped) : allowed(user)) || user.can_advanced_admin_interact()))
 		if(density)
 			if(HAS_TRAIT(src, TRAIT_CMAGGED) && !user.can_advanced_admin_interact()) //cmag should not prevent admin intervention
 				cmag_switch(FALSE, user)
@@ -312,6 +315,10 @@
 
 	if(HAS_TRAIT(src, TRAIT_CMAGGED) && used.can_clean()) //If the cmagged door is being hit with cleaning supplies, don't open it, it's being cleaned!
 		return ..()
+
+	if(istype(src, /obj/machinery/door/airlock) && istype(used, /obj/item/card/id) && !istype(used, /obj/item/card/id/heretic) && user.a_intent != INTENT_HARM)
+		try_to_activate_door(user, used)
+		return ITEM_INTERACT_COMPLETE
 
 	if(!(used.flags & NOBLUDGEON) && user.a_intent != INTENT_HARM && !istype(used, /obj/item/card/id/heretic))
 		try_to_activate_door(user)
@@ -453,6 +460,8 @@
 				flick("door_deny", src)
 
 /obj/machinery/door/proc/open()
+	if(!modules_ready)
+		return FALSE
 	if(!density)
 		return TRUE
 	if(operating)
@@ -484,6 +493,8 @@
 	return TRUE
 
 /obj/machinery/door/proc/close()
+	if(!modules_ready)
+		return FALSE
 	if(density)
 		return TRUE
 	if(operating || welded)

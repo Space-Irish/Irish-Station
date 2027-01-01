@@ -1097,6 +1097,7 @@
 #include "code\game\machinery\iv_drip.dm"
 #include "code\game\machinery\lightswitch.dm"
 #include "code\game\machinery\machine_frame.dm"
+#include "code\game\machinery\doors\modular_component.dm"
 #include "code\game\machinery\machinery.dm"
 #include "code\game\machinery\magnetic_module.dm"
 #include "code\game\machinery\mass_driver.dm"

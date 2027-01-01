@@ -184,4 +184,5 @@
 				SPAN_NOTICE("You cut the APC frame from the wall."),
 				SPAN_WARNING("You hear welding.")
 				)
+		drop_machine_components()
 		qdel(src)

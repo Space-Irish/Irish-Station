@@ -93,7 +93,7 @@
 
 /obj/machinery/power/smes/update_overlays()
 	. = ..()
-	if(stat & BROKEN)
+	if(!modules_ready || !module_enabled(MACHINE_COMPONENT_LED) || (stat & BROKEN))
 		return
 
 	. += "smes-op[outputting ? TRUE : FALSE]"
@@ -310,7 +310,7 @@
 // Called after all power processes are finished
 // Restores charge level to smes if there was excess this ptick
 /obj/machinery/power/smes/proc/restore()
-	if(stat & BROKEN)
+	if(!modules_ready || (stat & BROKEN))
 		return
 
 	if(!outputting)

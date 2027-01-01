@@ -95,6 +95,15 @@
 	if(I.tool_behaviour == TOOL_SCREWDRIVER && user.a_intent == INTENT_HARM)
 		return COMPONENT_CANCEL_TOOLACT
 
+/// The controller stays online without a motor. Only fabrication needs the drive.
+/obj/machinery/autolathe/can_perform_machine_function(machine_function)
+	if(machine_function == MACHINE_FUNCTION_PROCESS)
+		return ..(MACHINE_FUNCTION_POWER)
+	return ..()
+
+/obj/machinery/autolathe/proc/can_print()
+	return is_operational() && !disabled && can_perform_machine_function(MACHINE_FUNCTION_ACTUATE)
+
 /obj/machinery/autolathe/interact(mob/user)
 	if(shocked && !(stat & NOPOWER))
 		if(shock(user, 50))
@@ -190,6 +199,9 @@
 				remove_from_queue(index)
 				to_chat(usr, SPAN_NOTICE("Removed item from queue."))
 		if("make")
+			if(!can_print())
+				to_chat(usr, SPAN_WARNING("The autolathe cannot print. Check its power and motor."))
+				return
 			BuildTurf = loc
 			var/datum/design/design_last_ordered
 			design_last_ordered = locateUID(params["make"])
@@ -397,6 +409,8 @@
 	return coeff
 
 /obj/machinery/autolathe/proc/build_item(datum/design/D, multiplier)
+	if(!can_print() || !can_build(D, multiplier))
+		return FALSE
 	desc = initial(desc)+"\nIt's building \a [initial(D.name)]."
 	var/is_stack = ispath(D.build_path, /obj/item/stack)
 	var/coeff = get_coeff(D)
@@ -404,31 +418,32 @@
 	var/metal_cost = D.materials[MAT_METAL]
 	var/glass_cost = D.materials[MAT_GLASS]
 	var/power = max(2000, (metal_cost+glass_cost)*multiplier/5)
-	if(can_build(D, multiplier))
-		being_built = list(D, multiplier)
-		use_power(power)
-		icon_state = "autolathe"
-		flick("autolathe_n",src)
-		if(is_stack)
-			var/list/materials_used = list(MAT_METAL=metal_cost*multiplier, MAT_GLASS=glass_cost*multiplier)
-			materials.use_amount(materials_used)
-		else
-			var/list/materials_used = list(MAT_METAL=metal_cost/coeff, MAT_GLASS=glass_cost/coeff)
-			materials.use_amount(materials_used)
-		SStgui.update_uis(src)
-		sleep(32/coeff)
-		if(is_stack)
-			var/obj/item/stack/S = new D.build_path(BuildTurf)
-			S.amount = multiplier
-		else
-			var/obj/item/new_item = new D.build_path(BuildTurf)
-			new_item.materials[MAT_METAL] /= coeff
-			new_item.materials[MAT_GLASS] /= coeff
-			new_item.scatter_atom()
-		if(is_station_level(z))
-			SSblackbox.record_feedback("tally", "station_autolathe_production", 1, "[D.type]")
+	being_built = list(D, multiplier)
+	use_power(power)
+	icon_state = "autolathe"
+	flick("autolathe_n",src)
 	SStgui.update_uis(src)
+	sleep(module_duration(32 / coeff))
+	if(QDELETED(src))
+		return FALSE
 	desc = initial(desc)
+	being_built.Cut()
+	if(!can_print() || !can_build(D, multiplier))
+		return FALSE
+	// Commit materials only when the drive can finish the job. Stacks have a coefficient of 1.
+	materials.use_amount(list(MAT_METAL = metal_cost * multiplier / coeff, MAT_GLASS = glass_cost * multiplier / coeff))
+	if(is_stack)
+		var/obj/item/stack/S = new D.build_path(BuildTurf)
+		S.amount = multiplier
+	else
+		var/obj/item/new_item = new D.build_path(BuildTurf)
+		new_item.materials[MAT_METAL] /= coeff
+		new_item.materials[MAT_GLASS] /= coeff
+		new_item.scatter_atom()
+	if(is_station_level(z))
+		SSblackbox.record_feedback("tally", "station_autolathe_production", 1, "[D.type]")
+	SStgui.update_uis(src)
+	return TRUE
 
 /obj/machinery/autolathe/proc/can_build(datum/design/D, multiplier = 1, custom_metal, custom_glass)
 	if(length(D.make_reagents))
@@ -488,7 +503,7 @@
 		else
 			return
 	while(D)
-		if((stat & (NOPOWER|BROKEN)) || disabled)
+		if(!can_print())
 			being_built = new /list()
 			return 0
 		if(!can_build(D, multiplier))
@@ -498,7 +513,11 @@
 			return 0
 
 		remove_from_queue(1)
-		build_item(D,multiplier)
+		if(!build_item(D, multiplier))
+			if(!QDELETED(src))
+				visible_message("[bicon(src)] <b>\The [src]</b> beeps, \"Printing interrupted. Queue stopped.\"")
+				SStgui.update_uis(src)
+			return FALSE
 		D = listgetindex(listgetindex(queue, 1),1)
 		multiplier = listgetindex(listgetindex(queue,1),2)
 	being_built = new /list()
