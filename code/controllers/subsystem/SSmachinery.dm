@@ -118,14 +118,12 @@ SUBSYSTEM_DEF(machines)
 	while(length(currentrun))
 		var/obj/machinery/thing = currentrun[length(currentrun)]
 		currentrun.len--
-		if(QDELETED(thing))
+		if(!QDELETED(thing) && ((thing.module_speed_loss && thing.skip_module_tick()) || thing.process(seconds) != PROCESS_KILL))
+			if(prob(MACHINE_FLICKER_CHANCE))
+				thing.flicker()
+		else
 			processing -= thing
-		else if(!thing.requires_modular_components || thing.can_perform_machine_function("process"))
-			if(thing.process(seconds) != PROCESS_KILL)
-				if(prob(MACHINE_FLICKER_CHANCE))
-					thing.flicker()
-			else
-				processing -= thing
+			if(!QDELETED(thing))
 				thing.isprocessing = FALSE
 		if(MC_TICK_CHECK)
 			return

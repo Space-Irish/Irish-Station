@@ -37,6 +37,7 @@
 #include "test_init_sanity.dm"
 #include "test_job_selection.dm"
 #include "test_log_format.dm"
+#include "test_machinery_modules.dm"
 #include "test_map_templates.dm"
 #include "test_missing_icons.dm"
 #include "test_origin_tech.dm"

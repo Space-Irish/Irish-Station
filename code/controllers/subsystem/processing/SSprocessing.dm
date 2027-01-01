@@ -31,6 +31,10 @@ SUBSYSTEM_DEF(processing)
 		current_run.len--
 		if(QDELETED(thing))
 			processing -= thing
+		else if(src == SSfastprocess && ismachinery(thing))
+			var/obj/machinery/device = thing
+			if((!device.module_speed_loss || !device.skip_module_tick()) && device.process(wait) == PROCESS_KILL)
+				STOP_PROCESSING(src, device)
 		else if(thing.process(wait) == PROCESS_KILL)
 			// fully stop so that a future START_PROCESSING will work
 			STOP_PROCESSING(src, thing)

@@ -245,7 +245,7 @@
 	category = list("initial", "Electronics")
 
 /datum/design/machinery_encoder
-	name = "Machine Encoder"
+	name = "Machine Decoder"
 	id = "machine_encoder"
 	build_type = AUTOLATHE
 	materials = list(MAT_METAL = 150, MAT_GLASS = 150)

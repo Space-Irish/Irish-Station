@@ -197,7 +197,7 @@
 	if(operating) //doors can still open when emag-disabled
 		return 0
 	if(!forced)
-		if(!hasPower())
+		if(!modules_ready || !hasPower())
 			return 0
 	if(forced < 2)
 		if(emagged)
@@ -223,7 +223,7 @@
 	if(operating)
 		return 0
 	if(!forced)
-		if(!hasPower())
+		if(!modules_ready || !hasPower())
 			return 0
 	if(forced < 2)
 		if(emagged)

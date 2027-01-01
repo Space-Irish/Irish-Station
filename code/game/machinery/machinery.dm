@@ -39,9 +39,11 @@
 
 /obj/machinery/Initialize(mapload)
 	. = ..()
-	if(requires_modular_components && mapload)
-		install_default_machine_components()
-		try_finish_modular_assembly()
+	if(module_layout && mapload)
+		factory_modules = TRUE
+		module_voltage = required_voltage
+		modular_assembly_complete = TRUE
+	modules_ready = !module_layout || factory_modules
 	SSmachines.register_machine(src)
 
 	var/area/machine_area = get_area(src)
@@ -59,37 +61,56 @@
 				_add_static_power(power_channel, active_power_consumption)
 		power_initialized = TRUE
 
-	if(!speed_process)
-		START_PROCESSING(SSmachines, src)
-	else
-		START_PROCESSING(SSfastprocess, src)
-
+	start_machine_processing()
 	power_change()
 
-// gotta go fast
+/// Only remember work requested while blocked. PROCESS_KILL must stay asleep after repairs.
+/obj/machinery/proc/start_machine_processing()
+	if(isprocessing || QDELETED(src))
+		return
+	module_paused = !modules_ready
+	if(module_paused)
+		return
+	if(speed_process)
+		START_PROCESSING(SSfastprocess, src)
+	else
+		START_PROCESSING(SSmachines, src)
+
+/obj/machinery/proc/stop_machine_processing()
+	module_paused = FALSE
+	if(!isprocessing)
+		return
+	if(speed_process)
+		STOP_PROCESSING(SSfastprocess, src)
+		SSfastprocess.currentrun -= src
+	else
+		STOP_PROCESSING(SSmachines, src)
+		SSmachines.currentrun -= src
+
 /obj/machinery/makeSpeedProcess()
 	if(speed_process)
 		return
+	stop_machine_processing()
 	speed_process = TRUE
-	STOP_PROCESSING(SSmachines, src)
-	START_PROCESSING(SSfastprocess, src)
+	start_machine_processing()
 
-// gotta go slow
 /obj/machinery/makeNormalProcess()
 	if(!speed_process)
 		return
+	stop_machine_processing()
 	speed_process = FALSE
-	STOP_PROCESSING(SSfastprocess, src)
-	START_PROCESSING(SSmachines, src)
+	start_machine_processing()
 
 /obj/machinery/Destroy()
+	if(module_wear_timer)
+		deltimer(module_wear_timer)
+	QDEL_NULL(module_panel_wires)
+	if(module_timer)
+		deltimer(module_timer)
 	change_power_mode(NO_POWER_USE) //we want to clear our static power usage on the local powernet
 	machine_powernet?.unregister_machine(src)
 	SSmachines.unregister_machine(src)
-	if(!speed_process)
-		STOP_PROCESSING(SSmachines, src)
-	else
-		STOP_PROCESSING(SSfastprocess, src)
+	stop_machine_processing()
 	return ..()
 
 // This needs to die
@@ -104,9 +125,7 @@
 // returns true if the area has power on given channel (or doesn't require power).
 // defaults to power_channel
 /obj/machinery/proc/has_power(channel = power_channel) // defaults to power_channel
-	if(requires_modular_components && !can_perform_machine_function(MACHINE_FUNCTION_POWER))
-		return FALSE
-	if(requires_modular_components && abs(get_regulator_voltage() - required_voltage) > 1)
+	if(module_layout && !module_voltage_in_range())
 		return FALSE
 	if(interact_offline)
 		return TRUE
@@ -116,16 +135,6 @@
 
 // use active power from the local powernet
 /obj/machinery/proc/use_power(amount, channel)
-	if(requires_modular_components)
-		var/obj/item/machinery_component/electricity_regulator/regulator = get_machine_component(/obj/item/machinery_component/electricity_regulator)
-		if(!regulator || !regulator.is_functional())
-			return FALSE
-		var/max_load = get_component_setting(regulator, "max_load", regulator.max_load)
-		var/obj/item/machinery_component/fuse/fuse = get_machine_component(/obj/item/machinery_component/fuse)
-		var/fuse_limit = fuse ? get_component_setting(fuse, "trip_load", max_load) : 0
-		if(amount > min(max_load, fuse_limit) * regulator.get_performance())
-			handle_machine_overload(amount)
-			return FALSE
 	if(!has_power() || !power_initialized)
 		return FALSE
 	if(!channel)
@@ -153,7 +162,7 @@
 */
 /obj/machinery/proc/power_change()
 	var/old_stat = stat
-	if(has_power(power_channel) || interact_offline) //if we don't require power, we don't give a shit about the power channel!
+	if(has_power(power_channel)) //if we don't require power, we don't give a shit about the power channel!
 		stat &= ~NOPOWER
 	else
 		stat |= NOPOWER
@@ -226,8 +235,12 @@
 /obj/machinery/proc/inoperable(additional_flags = 0)
 	return ((!interact_offline && (stat & NOPOWER)) || (stat & (BROKEN|additional_flags)))
 
+/// AI and robots communicate directly with the machine. Observers don't use its display either.
+/obj/machinery/proc/can_use_module_display(mob/user)
+	return !(module_layout & MODULE_SLOT_SCREEN) || module_enabled(MACHINE_COMPONENT_SCREEN) || !isliving(user) || is_ai(user) || isrobot(user)
+
 /obj/machinery/ui_status(mob/user, datum/ui_state/state)
-	if(!is_operational())
+	if(!is_operational() || !can_use_module_display(user))
 		return UI_CLOSE
 
 	return ..()
@@ -239,13 +252,13 @@
 
 /obj/machinery/take_damage(damage_amount, damage_type = BRUTE, damage_flag = "", sound_effect = TRUE, attack_dir, armor_penetration_flat = 0, armor_penetration_percentage = 0)
 	. = ..()
-	if(. && requires_modular_components && prob(min(50, .)))
-		var/list/components = list()
-		for(var/obj/item/machinery_component/component in contents)
-			components += component
-		if(length(components))
-			var/obj/item/machinery_component/component = pick(components)
-			component.damage_component()
+	if(!. || !module_layout)
+		return
+	var/chance = min(50, .)
+	if(istype(src, /obj/machinery/door/airlock))
+		chance /= 5
+	if(prob(chance))
+		damage_random_module()
 
 ////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -277,6 +290,8 @@
   * * user - the mob interacting with this machinery
   */
 /obj/machinery/proc/try_attack_hand(mob/user)
+	if(module_shock(user))
+		return TRUE
 	if(user.incapacitated() && !isobserver(user))
 		return TRUE
 
@@ -304,7 +319,7 @@
 	return FALSE
 
 /obj/machinery/proc/is_operational()
-	return can_perform_machine_function(MACHINE_FUNCTION_PROCESS) && !inoperable(MAINT)
+	return modules_ready && !inoperable(MAINT)
 
 /obj/machinery/CheckParts(list/parts_list)
 	..()
@@ -316,6 +331,7 @@
 /obj/machinery/deconstruct(disassembled = TRUE)
 	if(!(flags & NODECONSTRUCT))
 		on_deconstruction()
+		materialize_modules()
 		if(component_parts && length(component_parts))
 			spawn_frame(disassembled)
 			for(var/obj/item/I in component_parts)
@@ -388,10 +404,6 @@
 		power_change()
 
 /obj/machinery/item_interaction(mob/living/user, obj/item/used, list/modifiers)
-	if(panel_open && istype(used, /obj/item/machinery_component))
-		var/obj/item/machinery_component/component = used
-		install_machine_component_from_user(user, component)
-		return ITEM_INTERACT_COMPLETE
 	if(exchange_parts(user, used))
 		return ITEM_INTERACT_COMPLETE
 
@@ -430,21 +442,6 @@
 		return ITEM_INTERACT_COMPLETE
 
 	return ..()
-
-/obj/machinery/crowbar_act(mob/living/user, obj/item/tool)
-	if(!panel_open || !requires_modular_components)
-		return FALSE
-	var/list/installed = list()
-	for(var/obj/item/machinery_component/component in contents)
-		installed += component
-	if(!length(installed))
-		return FALSE
-	var/obj/item/machinery_component/component = radial_menu_helper(user, src, installed, "machine_component_remove_[UID()]", 42, require_near = TRUE)
-	if(!component)
-		return TRUE
-	remove_machine_component_instance(component, user)
-	to_chat(user, SPAN_NOTICE("You remove [component] from [src]."))
-	return TRUE
 
 /obj/machinery/proc/exchange_parts(mob/user, obj/item/storage/part_replacer/W)
 	var/shouldplaysound = 0
@@ -511,6 +508,14 @@
 
 /obj/machinery/examine(mob/user)
 	. = ..()
+	if(module_layout && module_panel_accessible())
+		. += SPAN_NOTICE("Use a crowbar to remove a module, or Alt-click with it for normal disassembly. Insert a module to install or replace it.")
+		if(!get_internal_wires())
+			. += SPAN_NOTICE("Use wirecutters for module wiring. Alt-click with them for normal tool use.")
+	if(module_layout && !factory_modules && user?.Adjacent(src) && !(stat & (NOPOWER|BROKEN)) && module_enabled(MACHINE_COMPONENT_SCREEN))
+		. += SPAN_NOTICE("Display: [get_regulator_voltage()] V.")
+		if(module_layout & MODULE_SLOT_ACTUATOR)
+			. += SPAN_NOTICE("Drive: [module_enabled(MACHINE_COMPONENT_ACTUATOR) ? "online" : "offline"].")
 	if(stat & BROKEN)
 		. += SPAN_NOTICE("It looks broken and non-functional.")
 	if(!(resistance_flags & INDESTRUCTIBLE))
@@ -579,7 +584,7 @@
 	return threatcount
 
 
-/obj/machinery/proc/shock(mob/living/user, prb)
+/obj/machinery/proc/shock(mob/living/user, prb, fallback_damage = 0)
 	if(!istype(user) || inoperable())
 		return FALSE
 	if(!prob(prb))
@@ -587,7 +592,7 @@
 	if(COOLDOWN_FINISHED(src, sparks_cooldown))
 		do_sparks(5, 1, src)
 		COOLDOWN_START(src, sparks_cooldown, 1 SECONDS)
-	if(electrocute_mob(user, get_area(src), src, siemens_strength, TRUE))
+	if(electrocute_mob(user, get_area(src), src, siemens_strength, TRUE, fallback_damage))
 		return TRUE
 	return FALSE
 

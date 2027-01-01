@@ -277,9 +277,9 @@
 	data["output_max"] = max_power_output
 	data["output_safe"] = max_safe_output
 	data["power_gen"] = power_gen
-	data["tmp_current"] = temperature
+	data["tmp_current"] = module_enabled(MACHINE_COMPONENT_TEMPERATURE) ? temperature : null
 	data["tmp_max"] = max_temperature
-	data["tmp_overheat"] = overheating
+	data["tmp_overheat"] = module_enabled(MACHINE_COMPONENT_TEMPERATURE) ? overheating : 0
 	data["fuel_stored"] = round((sheets * SHEET_VOLUME) + (sheet_left * SHEET_VOLUME))
 	data["fuel_cap"] = round(max_sheets * SHEET_VOLUME, 0.1)
 	data["fuel_usage"] = active ? round((power_output / time_per_sheet) * SHEET_VOLUME) : 0

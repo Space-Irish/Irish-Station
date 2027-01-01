@@ -108,6 +108,8 @@
 /obj/machinery/power/apc/update_overlays()
 	. = ..()
 	underlays.Cut()
+	if(!module_enabled(MACHINE_COMPONENT_LED) || !can_perform_machine_function(MACHINE_FUNCTION_POWER))
+		return
 
 	if(update_state & UPSTATE_BLUESCREEN)
 		underlays += emissive_appearance(icon, "emit_apcemag")

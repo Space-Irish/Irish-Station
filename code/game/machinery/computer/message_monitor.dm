@@ -48,6 +48,9 @@
 	linkedServer = null
 	return ..()
 
+/obj/machinery/computer/message_monitor/module_panel_accessible()
+	return ..() && !emag
+
 /obj/machinery/computer/message_monitor/screwdriver_act(mob/user, obj/item/I)
 	if(emag) //Stops people from just unscrewing the monitor and putting it back to get the console working again.
 		to_chat(user, SPAN_WARNING("It is too hot to mess with!"))

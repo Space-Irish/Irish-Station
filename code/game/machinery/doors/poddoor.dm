@@ -16,6 +16,8 @@
 	var/protected = 1
 
 /obj/machinery/door/poddoor/open() // Redefined to prevent wall resprite direction change jank
+	if(!modules_ready)
+		return FALSE
 	if(!density)
 		return TRUE
 	if(operating)
@@ -44,6 +46,8 @@
 	return TRUE
 
 /obj/machinery/door/poddoor/close() // Redefined to prevent wall resprite direction change jank
+	if(!modules_ready)
+		return FALSE
 	if(density)
 		return TRUE
 	if(operating || welded)

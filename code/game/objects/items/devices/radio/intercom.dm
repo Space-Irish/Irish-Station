@@ -10,6 +10,7 @@
 	var/circuitry_installed = 1
 	var/buildstage = 0
 	var/custom_name
+	var/obj/machinery/intercom_controller/controller
 	dog_fashion = null
 
 /obj/item/radio/intercom/custom
@@ -55,6 +56,9 @@
 		name = "station intercom (General)"
 
 	buildstage = building
+	if(!mapload)
+		controller = new(src)
+		on = FALSE
 	if(buildstage)
 		update_operating_status()
 	else
@@ -109,6 +113,7 @@
 	)
 
 /obj/item/radio/intercom/Destroy()
+	QDEL_NULL(controller)
 	GLOB.global_intercoms.Remove(src)
 	return ..()
 
@@ -122,7 +127,7 @@
 	activate_self(user)
 
 /obj/item/radio/intercom/receive_range(freq, level)
-	if(!is_listening())
+	if(!is_listening() || (controller && !controller.module_enabled(MACHINE_COMPONENT_SPEAKER)))
 		return -1
 	if(!(0 in level))
 		var/turf/position = get_turf(src)
@@ -146,6 +151,9 @@
 			. += SPAN_NOTICE("The intercom is <b>wired</b>, and the maintenance panel is <i>unscrewed</i>.")
 
 /obj/item/radio/intercom/item_interaction(mob/user, obj/item/used, list/modifiers)
+	if(istype(used, /obj/item/machinery_component) || istype(used, /obj/item/machinery_encoder))
+		return service_intercom_modules(user, used, modifiers)
+
 	if(istype(used, /obj/item/stack/tape_roll)) // Eww.
 		return ITEM_INTERACT_COMPLETE
 
@@ -199,9 +207,9 @@
 	if(!I.use_tool(src, user, 10, volume = I.tool_volume) || buildstage != 2)
 		return
 	update_icon(UPDATE_ICON_STATE)
-	on = TRUE
 	b_stat = FALSE
 	buildstage = 3
+	local_powernet_check()
 	to_chat(user, SPAN_NOTICE("You secure the electronics!"))
 	update_icon(UPDATE_ICON_STATE)
 	update_operating_status()
@@ -219,6 +227,11 @@
 	on = FALSE
 	b_stat = TRUE
 	buildstage = 1
+	if(!controller)
+		controller = new(src)
+		controller.install_default_machine_components()
+	controller.drop_machine_components()
+	controller.on_machine_component_changed()
 	update_icon(UPDATE_ICON_STATE | UPDATE_OVERLAYS)
 	update_operating_status(FALSE)
 
@@ -266,7 +279,7 @@
   */
 /obj/item/radio/intercom/proc/local_powernet_check(datum/source)
 	var/area/current_area = get_area(src)
-	if(!current_area)
+	if(!current_area || buildstage != 3 || disable_timer || (controller && !controller.modules_ready))
 		on = FALSE
 		set_light(0)
 	else
@@ -303,3 +316,47 @@
 /obj/item/radio/intercom/locked/prison/Initialize(mapload, direction, building)
 	. = ..()
 	wires.cut(WIRE_RADIO_TRANSMIT)
+
+// Keep the radio identity and channel registrations of the wall-mounted intercom.
+// Map units only need a physical controller once their panel is serviced.
+/obj/machinery/intercom_controller
+	name = "intercom"
+	module_layout = MODULE_SLOT_SCREEN | MODULE_SLOT_SPEAKER
+	power_state = NO_POWER_USE
+
+/obj/machinery/intercom_controller/module_panel_accessible()
+	var/obj/item/radio/intercom/radio = loc
+	return istype(radio) && radio.b_stat && radio.buildstage >= 2
+
+/obj/machinery/intercom_controller/module_service_target()
+	return loc
+
+/obj/machinery/intercom_controller/after_module_sample(readiness_changed)
+	var/obj/item/radio/intercom/radio = loc
+	if(istype(radio))
+		radio.local_powernet_check()
+
+/obj/item/radio/intercom/enable_radio()
+	..()
+	local_powernet_check()
+
+/obj/item/radio/intercom/ui_status(mob/user, datum/ui_state/state)
+	if(controller && (!controller.modules_ready || !controller.can_use_module_display(user)))
+		return UI_CLOSE
+	return ..()
+
+/obj/item/radio/intercom/proc/get_module_controller()
+	if(!controller)
+		controller = new(src)
+		controller.install_default_machine_components()
+		controller.on_machine_component_changed()
+	return controller
+
+/obj/item/radio/intercom/proc/service_intercom_modules(mob/living/user, obj/item/tool, list/modifiers)
+	if(!b_stat || buildstage < 2 || !user.Adjacent(src) || user.incapacitated())
+		to_chat(user, SPAN_WARNING("Wire the intercom and open its panel first."))
+		return ITEM_INTERACT_COMPLETE
+	get_module_controller()
+	if(controller.module_shock(user))
+		return ITEM_INTERACT_COMPLETE
+	return controller.service_modules(user, tool, modifiers)

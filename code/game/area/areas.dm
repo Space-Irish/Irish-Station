@@ -361,9 +361,9 @@
 /area/proc/start_alarm_sounds()
 	for(var/obj/machinery/firealarm/F in firealarms)
 		F.update_icon()
-		GLOB.firealarm_soundloop.start(F)
+		F.update_fire_sound()
 	for(var/obj/machinery/alarm/A in air_alarms)
-		GLOB.firealarm_soundloop.start(A)
+		A.after_module_sample()
 
 /area/proc/stop_alarm_sounds()
 	for(var/obj/machinery/firealarm/F in firealarms)

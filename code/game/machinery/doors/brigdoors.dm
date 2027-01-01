@@ -191,7 +191,7 @@
 
 	// Set releasetime
 	releasetime = world.timeofday + timetoset
-	START_PROCESSING(SSmachines, src)
+	start_machine_processing()
 
 	for(var/obj/machinery/door/window/brigdoor/door in targets)
 		if(door.density)

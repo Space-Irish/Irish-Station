@@ -34,6 +34,12 @@
 	connected_parts = list()
 	update_icon()
 
+/obj/machinery/particle_accelerator/control_box/get_internal_wires()
+	return wires
+
+/obj/machinery/particle_accelerator/control_box/module_panel_accessible()
+	return construction_state == 2
+
 /obj/machinery/particle_accelerator/control_box/Destroy()
 	SStgui.close_uis(wires)
 	if(active)

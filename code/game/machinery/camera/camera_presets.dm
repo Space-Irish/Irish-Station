@@ -164,7 +164,7 @@
 			name = "motion-sensitive security camera"
 		set_area_motion(get_area(src))
 		if(!isprocessing)
-			START_PROCESSING(SSmachines, src)
+			start_machine_processing()
 	if(isXRay())
 		GLOB.cameranet.update_visibility(src, 0)
 

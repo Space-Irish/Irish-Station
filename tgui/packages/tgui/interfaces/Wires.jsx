@@ -8,10 +8,17 @@ export const Wires = (props) => {
 
   const wires = data.wires || [];
   const statuses = data.status || [];
-  const dynamicHeight = 56 + wires.length * 23 + (status ? 0 : 15 + statuses.length * 17);
+  const moduleWires = data.moduleWires || [];
+  const dynamicHeight = Math.min(
+    620,
+    56 +
+      wires.length * 23 +
+      (statuses.length ? 15 + statuses.length * 17 : 0) +
+      (moduleWires.length ? 40 + moduleWires.length * 25 : 0)
+  );
 
   return (
-    <Window width={350} height={dynamicHeight}>
+    <Window width={moduleWires.length ? 410 : 350} height={dynamicHeight}>
       <Window.Content>
         <Stack fill vertical>
           <Stack.Item grow>
@@ -57,6 +64,28 @@ export const Wires = (props) => {
                   </LabeledList.Item>
                 ))}
               </LabeledList>
+              {!!moduleWires.length && (
+                <Section title="Module wires">
+                  <LabeledList>
+                    {moduleWires.map((lead) => (
+                      <LabeledList.Item
+                        key={lead.id}
+                        label={lead.name}
+                        color={lead.cut ? 'bad' : 'good'}
+                        buttons={
+                          <Button
+                            icon={lead.cut ? 'link' : 'cut'}
+                            content={lead.cut ? 'Mend' : 'Cut'}
+                            onClick={() => act('cut_module', { id: lead.id })}
+                          />
+                        }
+                      >
+                        {lead.cut ? 'Disconnected' : 'Connected'}
+                      </LabeledList.Item>
+                    ))}
+                  </LabeledList>
+                </Section>
+              )}
             </Section>
           </Stack.Item>
           {!!statuses.length && (

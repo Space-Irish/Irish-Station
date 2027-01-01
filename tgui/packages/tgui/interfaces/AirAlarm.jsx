@@ -53,7 +53,10 @@ const AirStatus = (props) => {
   let areaStatus;
   if (air.danger.overall === 0) {
     if (atmos_alarm === 0) {
-      areaStatus = 'Optimal';
+      areaStatus =
+        !air.contents || typeof air.temperature !== 'number' || typeof air.pressure !== 'number'
+          ? 'Incomplete sensor data'
+          : 'Optimal';
     } else {
       areaStatus = 'Caution: Atmos alert in area';
     }
@@ -69,7 +72,13 @@ const AirStatus = (props) => {
         <LabeledList>
           <LabeledList.Item label="Pressure">
             <Box color={Danger2Colour(air.danger.pressure)}>
-              <AnimatedNumber value={air.pressure} /> kPa
+              {typeof air.pressure !== 'number' ? (
+                'No signal'
+              ) : (
+                <>
+                  <AnimatedNumber value={air.pressure} /> kPa
+                </>
+              )}
               {!locked && (
                 <>
                   &nbsp;
@@ -83,69 +92,83 @@ const AirStatus = (props) => {
               )}
             </Box>
           </LabeledList.Item>
-          <LabeledList.Item label="Oxygen">
-            <ProgressBar
-              value={air.contents.oxygen / 100}
-              fractionDigits="1"
-              color={Danger2Colour(air.danger.oxygen)}
-            />
-          </LabeledList.Item>
-          <LabeledList.Item label="Nitrogen">
-            <ProgressBar
-              value={air.contents.nitrogen / 100}
-              fractionDigits="1"
-              color={Danger2Colour(air.danger.nitrogen)}
-            />
-          </LabeledList.Item>
-          <LabeledList.Item label="Carbon Dioxide">
-            <ProgressBar value={air.contents.co2 / 100} fractionDigits="1" color={Danger2Colour(air.danger.co2)} />
-          </LabeledList.Item>
-          <LabeledList.Item label="Toxins">
-            <ProgressBar
-              value={air.contents.plasma / 100}
-              fractionDigits="1"
-              color={Danger2Colour(air.danger.plasma)}
-            />
-          </LabeledList.Item>
-          {air.contents.n2o > 0.1 && (
-            <LabeledList.Item label="Nitrous Oxide">
-              <ProgressBar value={air.contents.n2o / 100} fractionDigits="1" color={Danger2Colour(air.danger.n2o)} />
-            </LabeledList.Item>
-          )}
-          {air.contents.h2 > 0.1 && (
-            <LabeledList.Item label="Hydrogen">
-              <ProgressBar value={air.contents.h2 / 100} fractionDigits="1" color={Danger2Colour(air.danger.h2)} />
-            </LabeledList.Item>
-          )}
-          {air.contents.water_vapor > 0.1 && (
-            <LabeledList.Item label="Water Vapor">
-              <ProgressBar
-                value={air.contents.water_vapor / 100}
-                fractionDigits="1"
-                color={Danger2Colour(air.danger.water_vapor)}
-              />
-            </LabeledList.Item>
-          )}
-          {air.contents.other > 0.1 && (
-            <LabeledList.Item label="Other">
-              <ProgressBar
-                value={air.contents.other / 100}
-                fractionDigits="1"
-                color={Danger2Colour(air.danger.other)}
-              />
-            </LabeledList.Item>
+          {air.contents ? (
+            <>
+              <LabeledList.Item label="Oxygen">
+                <ProgressBar
+                  value={air.contents.oxygen / 100}
+                  fractionDigits="1"
+                  color={Danger2Colour(air.danger.oxygen)}
+                />
+              </LabeledList.Item>
+              <LabeledList.Item label="Nitrogen">
+                <ProgressBar
+                  value={air.contents.nitrogen / 100}
+                  fractionDigits="1"
+                  color={Danger2Colour(air.danger.nitrogen)}
+                />
+              </LabeledList.Item>
+              <LabeledList.Item label="Carbon Dioxide">
+                <ProgressBar value={air.contents.co2 / 100} fractionDigits="1" color={Danger2Colour(air.danger.co2)} />
+              </LabeledList.Item>
+              <LabeledList.Item label="Toxins">
+                <ProgressBar
+                  value={air.contents.plasma / 100}
+                  fractionDigits="1"
+                  color={Danger2Colour(air.danger.plasma)}
+                />
+              </LabeledList.Item>
+              {air.contents.n2o > 0.1 && (
+                <LabeledList.Item label="Nitrous Oxide">
+                  <ProgressBar
+                    value={air.contents.n2o / 100}
+                    fractionDigits="1"
+                    color={Danger2Colour(air.danger.n2o)}
+                  />
+                </LabeledList.Item>
+              )}
+              {air.contents.h2 > 0.1 && (
+                <LabeledList.Item label="Hydrogen">
+                  <ProgressBar value={air.contents.h2 / 100} fractionDigits="1" color={Danger2Colour(air.danger.h2)} />
+                </LabeledList.Item>
+              )}
+              {air.contents.water_vapor > 0.1 && (
+                <LabeledList.Item label="Water Vapor">
+                  <ProgressBar
+                    value={air.contents.water_vapor / 100}
+                    fractionDigits="1"
+                    color={Danger2Colour(air.danger.water_vapor)}
+                  />
+                </LabeledList.Item>
+              )}
+              {air.contents.other > 0.1 && (
+                <LabeledList.Item label="Other">
+                  <ProgressBar
+                    value={air.contents.other / 100}
+                    fractionDigits="1"
+                    color={Danger2Colour(air.danger.other)}
+                  />
+                </LabeledList.Item>
+              )}
+            </>
+          ) : (
+            <LabeledList.Item label="Gas sensors">No signal</LabeledList.Item>
           )}
           <LabeledList.Item label="Temperature">
-            <Box color={Danger2Colour(air.danger.temperature)}>
-              <AnimatedNumber value={air.temperature} /> K / <AnimatedNumber value={air.temperature_c} /> C&nbsp;
-              <Button icon="thermometer-full" content={target_temp + ' C'} onClick={() => act('temperature')} />
-              <Button
-                content={air.thermostat_state ? 'On' : 'Off'}
-                selected={air.thermostat_state}
-                icon="power-off"
-                onClick={() => act('thermostat_state')}
-              />
-            </Box>
+            {typeof air.temperature !== 'number' ? (
+              'No signal'
+            ) : (
+              <Box color={Danger2Colour(air.danger.temperature)}>
+                <AnimatedNumber value={air.temperature} /> K / <AnimatedNumber value={air.temperature_c} /> C&nbsp;
+                <Button icon="thermometer-full" content={target_temp + ' C'} onClick={() => act('temperature')} />
+                <Button
+                  content={air.thermostat_state ? 'On' : 'Off'}
+                  selected={air.thermostat_state}
+                  icon="power-off"
+                  onClick={() => act('thermostat_state')}
+                />
+              </Box>
+            )}
           </LabeledList.Item>
           <LabeledList.Item label="Local Status">
             <Box color={Danger2Colour(air.danger.overall)}>

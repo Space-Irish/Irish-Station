@@ -402,7 +402,7 @@
 
 	var/area/A = get_area(src)
 	if(A && !A.requires_power)
-		on = TRUE
+		on = can_perform_machine_function(MACHINE_FUNCTION_POWER)
 
 	offset_by_dir()
 
@@ -617,7 +617,7 @@
 // attempt to set the light's on/off status
 // will not switch on if broken/burned/empty
 /obj/machinery/light/proc/seton(S)
-	on = (S && status == LIGHT_OK)
+	on = (S && status == LIGHT_OK && can_perform_machine_function(MACHINE_FUNCTION_POWER))
 	update()
 
 // examine verb
@@ -797,12 +797,12 @@
 // true if area has power and lightswitch is on
 /obj/machinery/light/has_power()
 	var/area/machine_area = get_area(src)
-	return machine_area.lightswitch && machine_area.powernet.has_power(PW_CHANNEL_LIGHTING)
+	return can_perform_machine_function(MACHINE_FUNCTION_POWER) && machine_area.lightswitch && machine_area.powernet.has_power(PW_CHANNEL_LIGHTING)
 
 // attempts to set emergency lights
 /obj/machinery/light/proc/set_emergency_lights()
 	var/obj/machinery/power/apc/current_apc = machine_powernet?.powernet_apc
-	if(status != LIGHT_OK || !current_apc || flickering || no_emergency)
+	if(!can_perform_machine_function(MACHINE_FUNCTION_POWER) || status != LIGHT_OK || !current_apc || flickering || no_emergency)
 		emergency_lights_off(current_apc)
 		return
 	if(current_apc.emergency_lights || !current_apc.emergency_power)

@@ -49,7 +49,7 @@
 	icon_state = "[base_icon]_[active]"
 
 /obj/machinery/power/has_power()
-	return TRUE //doesn't require an external power source
+	return can_perform_machine_function(MACHINE_FUNCTION_POWER) // No external power source needed.
 
 /obj/machinery/power/port_gen/emp_act(severity)
 	var/duration = 10 MINUTES

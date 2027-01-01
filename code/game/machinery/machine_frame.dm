@@ -21,8 +21,6 @@
 	var/list/components = null
 	/// Modular components inserted before the frame is completed.
 	var/list/modular_components = null
-	/// Modular slots defined by the selected machine type.
-	var/list/modular_component_slots = null
 	var/list/req_components = null
 	var/state = MACHINE_FRAME_EMPTY
 	var/frame_type = "machine"
@@ -55,10 +53,10 @@
 /obj/structure/machine_frame/proc/can_accept_modular_component(obj/item/machinery_component/component)
 	if(!component)
 		return FALSE
-	// The finished machine owns its slot definition.  A frame can hold modules
-	// before that type exists, and filters them when the machine is completed.
-	if(!length(modular_component_slots))
-		return TRUE
+	if(!ispath(circuit.build_path, /obj/machinery))
+		return FALSE
+	var/obj/machinery/machine_type = circuit.build_path
+	var/list/modular_component_slots = machine_slots_for_layout(initial(machine_type.module_layout))
 	for(var/component_type in modular_component_slots)
 		if(!istype(component, component_type))
 			continue
@@ -179,8 +177,8 @@
 				if(!can_accept_modular_component(component))
 					to_chat(user, SPAN_WARNING("This frame has no free slot for [component]."))
 					return ITEM_INTERACT_COMPLETE
-				user.drop_item()
-				component.forceMove(src)
+				if(!user.transfer_item_to(component, src))
+					return ITEM_INTERACT_COMPLETE
 				modular_components += component
 				to_chat(user, SPAN_NOTICE("You install [component] into the unfinished machine."))
 				update_appearance(UPDATE_DESC)
@@ -278,7 +276,6 @@
 	req_components = null
 	components = null
 	modular_components = null
-	modular_component_slots = null
 	update_appearance(UPDATE_NAME|UPDATE_DESC|UPDATE_ICON_STATE)
 
 
@@ -314,7 +311,7 @@
 			component.forceMove(loc)
 	modular_components.Cut()
 	circuit.moveToNullspace()
-	new_machine.try_finish_modular_assembly()
+	new_machine.on_machine_component_changed()
 	new_machine.RefreshParts()
 	qdel(src)
 

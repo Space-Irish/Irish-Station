@@ -72,24 +72,24 @@
 /obj/machinery/computer/update_overlays()
 	. = ..()
 	underlays.Cut()
-	if((stat & NOPOWER) || force_no_power_icon_state)
-		if(icon_keyboard)
-			. += "[icon_keyboard]_off"
-		return
-
-	// This whole block lets screens and keyboards ignore lighting and be visible even in the darkest room
+	var/powered = !(stat & NOPOWER) && !force_no_power_icon_state
+	var/screen_on = powered && module_enabled(MACHINE_COMPONENT_SCREEN)
 	var/overlay_state = icon_screen
-	if(stat & BROKEN)
-		overlay_state = "[icon_state]_broken"
-	. += "[overlay_state]"
-	if(!(stat & BROKEN) && light)
-		underlays += emissive_appearance(icon, "[icon_state]_lightmask")
+	if(screen_on)
+		if(stat & BROKEN)
+			overlay_state = "[icon_state]_broken"
+		. += "[overlay_state]"
+		if(!(stat & BROKEN) && light)
+			underlays += emissive_appearance(icon, "[icon_state]_lightmask")
 
 	if(icon_keyboard)
-		. += "[icon_keyboard]"
-		underlays += emissive_appearance(icon, "[icon_keyboard]_lightmask")
+		if(powered && module_enabled(MACHINE_COMPONENT_LED))
+			. += "[icon_keyboard]"
+			underlays += emissive_appearance(icon, "[icon_keyboard]_lightmask")
+		else
+			. += "[icon_keyboard]_off"
 
-	if(!(stat & BROKEN))
+	if(screen_on && !(stat & BROKEN))
 		if(!cached_emissive_color[overlay_state])
 			// Get the average color of the computer screen so it can be used as a tinted glow
 			// Shamelessly stolen from /tg/'s /datum/component/customizable_reagent_holder.
@@ -100,7 +100,7 @@
 
 /obj/machinery/computer/power_change()
 	. = ..() //we don't check parent return due to this also being contigent on the BROKEN stat flag
-	if((stat & (BROKEN|NOPOWER)))
+	if((stat & (BROKEN|NOPOWER)) || !module_enabled(MACHINE_COMPONENT_SCREEN))
 		set_light(0)
 	else
 		set_light(light_range_on, light_power_on)
@@ -168,6 +168,7 @@
 					to_chat(user, SPAN_NOTICE("You disconnect the monitor."))
 				A.state = 5
 			A.update_icon()
+		materialize_modules()
 		for(var/obj/C in src)
 			C.forceMove(loc)
 	qdel(src)
@@ -236,13 +237,22 @@
 	var/message = pick(download_messages)
 	to_chat(user, message)
 
+/obj/machinery/computer/module_panel_accessible()
+	return panel_open && !(flags & NODECONSTRUCT)
+
 /obj/machinery/computer/screwdriver_act(mob/user, obj/item/I)
+	default_deconstruction_screwdriver(user, icon_state, icon_state, I)
+	if(!panel_open && module_panel_wires)
+		SStgui.close_uis(module_panel_wires)
+	return TRUE
+
+/obj/machinery/computer/crowbar_act(mob/user, obj/item/I)
 	. = TRUE
-	if(!I.tool_start_check(src, user, 0))
+	if(!module_panel_accessible())
+		to_chat(user, SPAN_WARNING("Open the maintenance hatch with a screwdriver first."))
 		return
-	if(circuit && !(flags & NODECONSTRUCT))
-		if(I.use_tool(src, user, 20, volume = I.tool_volume))
-			deconstruct(TRUE, user)
+	if(circuit && I.tool_start_check(src, user, 0) && I.use_tool(src, user, 2 SECONDS, volume = I.tool_volume) && module_panel_accessible())
+		deconstruct(TRUE, user)
 
 /obj/machinery/computer/hit_by_thrown_mob(mob/living/C, datum/thrownthing/throwingdatum, damage, mob_hurt, self_hurt)
 	if(!self_hurt && prob(50 * (damage / 15)))

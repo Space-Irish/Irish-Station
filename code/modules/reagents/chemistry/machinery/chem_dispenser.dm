@@ -203,7 +203,7 @@
 		if("amount")
 			amount = clamp(round(text2num(params["amount"]), 1), 0, 75) // round to nearest 1 and clamp to 0 - 75
 		if("dispense")
-			if(!is_operational() || QDELETED(cell))
+			if(!is_operational() || !module_enabled(MACHINE_COMPONENT_TEMPERATURE) || QDELETED(cell))
 				return
 			if(!beaker || !dispensable_reagents.Find(params["reagent"]))
 				return

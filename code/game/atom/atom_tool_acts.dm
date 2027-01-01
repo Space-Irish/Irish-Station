@@ -14,6 +14,32 @@
 	// interactions are not attacks. Shit like the autolathe accepting
 	// screwdrivers on harm intent is unintuitive and needs to go away, and there
 	// are dozens of ${TOOL}_act procs that do constant harm intent checks.
+	if(istype(src, /obj/machinery))
+		var/obj/machinery/device = src
+		if(device.module_shock(user))
+			return ITEM_INTERACT_COMPLETE
+		if(device.module_layout)
+			if(tool.tool_behaviour == TOOL_WIRECUTTER && !modifiers?["alt"] && device.module_panel_accessible() && !device.get_internal_wires())
+				if(user.Adjacent(device) && !user.incapacitated())
+					if(!device.module_panel_wires)
+						device.module_panel_wires = new(device)
+					device.module_panel_wires.Interact(user)
+				return ITEM_INTERACT_COMPLETE
+			var/service_crowbar = tool.tool_behaviour == TOOL_CROWBAR && device.module_panel_accessible()
+			if(service_crowbar || istype(tool, /obj/item/machinery_component) || istype(tool, /obj/item/machinery_encoder))
+				if(!user.Adjacent(device) || user.incapacitated())
+					return ITEM_INTERACT_COMPLETE
+				if(istype(device, /obj/machinery/door/airlock))
+					var/obj/machinery/door/airlock/door = device
+					if(door.shock_user(user, 100))
+						return ITEM_INTERACT_COMPLETE
+				if(!service_crowbar || !modifiers?["alt"])
+					return device.service_modules(user, tool, modifiers)
+	else if(istype(src, /obj/item/radio/intercom))
+		var/obj/item/radio/intercom/radio = src
+		if(tool.tool_behaviour == TOOL_CROWBAR && radio.b_stat && radio.buildstage >= 2 && !modifiers?["alt"])
+			return radio.service_intercom_modules(user, tool, modifiers)
+
 	var/tool_return = tool_act(user, tool, modifiers)
 	if(tool_return)
 		return tool_return
@@ -42,6 +68,9 @@
 		if(interact_return)
 			return interact_return
 
+	// An unsuccessful disassembly attempt must never turn into a melee hit.
+	if(modifiers?["alt"] && (tool.tool_behaviour == TOOL_CROWBAR || tool.tool_behaviour == TOOL_WIRECUTTER) && istype(src, /obj/machinery))
+		return ITEM_INTERACT_COMPLETE
 	return NONE
 
 /**

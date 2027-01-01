@@ -266,10 +266,6 @@ GLOBAL_LIST_INIT(aalarm_modes, list(
 	GLOB.air_alarm_repository.update_cache(src)
 
 /obj/machinery/alarm/process()
-	if(!can_perform_machine_function(MACHINE_FUNCTION_SENSE))
-		return
-	if(!prob(100 * get_component_performance(MACHINE_COMPONENT_SENSOR)))
-		return
 	if((stat & (NOPOWER|BROKEN)) || shorted || buildstage != AIR_ALARM_READY || init_tick == SSair.milla_tick)
 		return
 
@@ -277,7 +273,7 @@ GLOBAL_LIST_INIT(aalarm_modes, list(
 	if(!istype(location))
 		return 0
 
-	if(thermostat_state)
+	if(thermostat_state && module_enabled(MACHINE_COMPONENT_TEMPERATURE))
 		var/datum/milla_safe/airalarm_heat_cool/milla = new()
 		milla.invoke_async(src)
 
@@ -286,44 +282,47 @@ GLOBAL_LIST_INIT(aalarm_modes, list(
 	var/datum/tlv/cur_tlv
 
 	cur_tlv = TLV["pressure"]
+	var/pressure_ok = module_enabled(MACHINE_COMPONENT_PRESSURE)
+	var/gas_ok = module_enabled(MACHINE_COMPONENT_GAS)
+	var/temperature_ok = module_enabled(MACHINE_COMPONENT_TEMPERATURE)
 	var/environment_pressure = environment.return_pressure()
-	var/pressure_dangerlevel = cur_tlv.get_danger_level(environment_pressure)
-	if(environment_pressure < cur_tlv.min2 && mode == AALARM_MODE_FILTERING)
+	var/pressure_dangerlevel = pressure_ok ? cur_tlv.get_danger_level(environment_pressure) : ATMOS_ALARM_NONE
+	if(pressure_ok && environment_pressure < cur_tlv.min2 && mode == AALARM_MODE_FILTERING)
 		mode = AALARM_MODE_OFF
 		apply_mode()
 		var/area/A = location.loc
 		A.firealert(src)
 
-	if(mode == AALARM_MODE_REFILL && environment_pressure >= cur_tlv.min1)
+	if(pressure_ok && mode == AALARM_MODE_REFILL && environment_pressure >= cur_tlv.min1)
 		mode = AALARM_MODE_FILTERING
 		apply_mode()
 
 	cur_tlv = TLV["oxygen"]
-	var/oxygen_dangerlevel = cur_tlv.get_danger_level(environment.oxygen() * GET_PP)
+	var/oxygen_dangerlevel = gas_ok ? cur_tlv.get_danger_level(environment.oxygen() * GET_PP) : ATMOS_ALARM_NONE
 
 	cur_tlv = TLV["nitrogen"]
-	var/nitrogen_dangerlevel = cur_tlv.get_danger_level(environment.nitrogen() * GET_PP)
+	var/nitrogen_dangerlevel = gas_ok ? cur_tlv.get_danger_level(environment.nitrogen() * GET_PP) : ATMOS_ALARM_NONE
 
 	cur_tlv = TLV["carbon dioxide"]
-	var/co2_dangerlevel = cur_tlv.get_danger_level(environment.carbon_dioxide() * GET_PP)
+	var/co2_dangerlevel = gas_ok ? cur_tlv.get_danger_level(environment.carbon_dioxide() * GET_PP) : ATMOS_ALARM_NONE
 
 	cur_tlv = TLV["plasma"]
-	var/plasma_dangerlevel = cur_tlv.get_danger_level(environment.toxins() * GET_PP)
+	var/plasma_dangerlevel = gas_ok ? cur_tlv.get_danger_level(environment.toxins() * GET_PP) : ATMOS_ALARM_NONE
 
 	cur_tlv = TLV["nitrous oxide"]
-	var/sleeping_agent_dangerlevel = cur_tlv.get_danger_level(environment.sleeping_agent() * GET_PP)
+	var/sleeping_agent_dangerlevel = gas_ok ? cur_tlv.get_danger_level(environment.sleeping_agent() * GET_PP) : ATMOS_ALARM_NONE
 
 	cur_tlv = TLV["hydrogen"]
-	var/hydrogen_dangerlevel = cur_tlv.get_danger_level(environment.hydrogen() * GET_PP)
+	var/hydrogen_dangerlevel = gas_ok ? cur_tlv.get_danger_level(environment.hydrogen() * GET_PP) : ATMOS_ALARM_NONE
 
 	cur_tlv = TLV["water vapor"]
-	var/water_vapor_dangerlevel = cur_tlv.get_danger_level(environment.water_vapor() * GET_PP)
+	var/water_vapor_dangerlevel = gas_ok ? cur_tlv.get_danger_level(environment.water_vapor() * GET_PP) : ATMOS_ALARM_NONE
 
 	cur_tlv = TLV["other"]
-	var/other_dangerlevel = cur_tlv.get_danger_level(environment.total_trace_moles() * GET_PP)
+	var/other_dangerlevel = gas_ok ? cur_tlv.get_danger_level(environment.total_trace_moles() * GET_PP) : ATMOS_ALARM_NONE
 
 	cur_tlv = TLV["temperature"]
-	var/temperature_dangerlevel = cur_tlv.get_danger_level(environment.temperature())
+	var/temperature_dangerlevel = temperature_ok ? cur_tlv.get_danger_level(environment.temperature()) : ATMOS_ALARM_NONE
 
 	var/old_danger_level = danger_level
 	danger_level = max(
@@ -343,7 +342,7 @@ GLOBAL_LIST_INIT(aalarm_modes, list(
 		apply_danger_level()
 
 	cur_tlv = TLV["pressure"]
-	if(mode == AALARM_MODE_CYCLE && environment_pressure < cur_tlv.min2 * 0.05)
+	if(pressure_ok && mode == AALARM_MODE_CYCLE && environment_pressure < cur_tlv.min2 * 0.05)
 		mode = AALARM_MODE_REFILL
 		apply_mode()
 
@@ -400,7 +399,7 @@ GLOBAL_LIST_INIT(aalarm_modes, list(
 			if(AIR_ALARM_READY)
 				icon_state = "alarmx"
 		return
-	if((stat & (NOPOWER|BROKEN)) || shorted)
+	if(!module_enabled(MACHINE_COMPONENT_LED) || (stat & (NOPOWER|BROKEN)) || shorted)
 		icon_state = "alarmp"
 		return
 
@@ -419,7 +418,7 @@ GLOBAL_LIST_INIT(aalarm_modes, list(
 	. = ..()
 	underlays.Cut()
 
-	if(stat & NOPOWER || buildstage != AIR_ALARM_READY || wiresexposed || shorted)
+	if(!module_enabled(MACHINE_COMPONENT_LED) || stat & NOPOWER || buildstage != AIR_ALARM_READY || wiresexposed || shorted)
 		return
 
 	underlays += emissive_appearance(icon, "alarm_lightmask")
@@ -632,49 +631,52 @@ GLOBAL_LIST_INIT(aalarm_modes, list(
 	var/GET_PP = R_IDEAL_GAS_EQUATION * environment.temperature() / environment.volume
 
 	cur_tlv = TLV["pressure"]
+	var/pressure_ok = module_enabled(MACHINE_COMPONENT_PRESSURE)
+	var/gas_ok = module_enabled(MACHINE_COMPONENT_GAS)
+	var/temperature_ok = module_enabled(MACHINE_COMPONENT_TEMPERATURE)
 	var/environment_pressure = environment.return_pressure()
-	var/pressure_dangerlevel = cur_tlv.get_danger_level(environment_pressure)
+	var/pressure_dangerlevel = pressure_ok ? cur_tlv.get_danger_level(environment_pressure) : ATMOS_ALARM_NONE
 
 	cur_tlv = TLV["oxygen"]
-	var/oxygen_dangerlevel = cur_tlv.get_danger_level(environment.oxygen() * GET_PP)
+	var/oxygen_dangerlevel = gas_ok ? cur_tlv.get_danger_level(environment.oxygen() * GET_PP) : ATMOS_ALARM_NONE
 	var/oxygen_percent = total ? environment.oxygen() / total * 100 : 0
 
 	cur_tlv = TLV["nitrogen"]
-	var/nitrogen_dangerlevel = cur_tlv.get_danger_level(environment.nitrogen() * GET_PP)
+	var/nitrogen_dangerlevel = gas_ok ? cur_tlv.get_danger_level(environment.nitrogen() * GET_PP) : ATMOS_ALARM_NONE
 	var/nitrogen_percent = total ? environment.nitrogen() / total * 100 : 0
 
 	cur_tlv = TLV["carbon dioxide"]
-	var/co2_dangerlevel = cur_tlv.get_danger_level(environment.carbon_dioxide() * GET_PP)
+	var/co2_dangerlevel = gas_ok ? cur_tlv.get_danger_level(environment.carbon_dioxide() * GET_PP) : ATMOS_ALARM_NONE
 	var/co2_percent = total ? environment.carbon_dioxide() / total * 100 : 0
 
 	cur_tlv = TLV["plasma"]
-	var/plasma_dangerlevel = cur_tlv.get_danger_level(environment.toxins() * GET_PP)
+	var/plasma_dangerlevel = gas_ok ? cur_tlv.get_danger_level(environment.toxins() * GET_PP) : ATMOS_ALARM_NONE
 	var/plasma_percent = total ? environment.toxins() / total * 100 : 0
 
 	cur_tlv = TLV["nitrous oxide"]
-	var/sleeping_agent_dangerlevel = cur_tlv.get_danger_level(environment.sleeping_agent() * GET_PP)
+	var/sleeping_agent_dangerlevel = gas_ok ? cur_tlv.get_danger_level(environment.sleeping_agent() * GET_PP) : ATMOS_ALARM_NONE
 	var/sleeping_agent_percent = total ? environment.sleeping_agent() / total * 100 : 0
 
 	cur_tlv = TLV["hydrogen"]
-	var/hydrogen_dangerlevel = cur_tlv.get_danger_level(environment.hydrogen() * GET_PP)
+	var/hydrogen_dangerlevel = gas_ok ? cur_tlv.get_danger_level(environment.hydrogen() * GET_PP) : ATMOS_ALARM_NONE
 	var/hydrogen_percent = total ? environment.hydrogen() / total * 100 : 0
 
 	cur_tlv = TLV["water vapor"]
-	var/water_vapor_dangerlevel = cur_tlv.get_danger_level(environment.water_vapor() * GET_PP)
+	var/water_vapor_dangerlevel = gas_ok ? cur_tlv.get_danger_level(environment.water_vapor() * GET_PP) : ATMOS_ALARM_NONE
 	var/water_vapor_percent = total ? environment.water_vapor() / total * 100 : 0
 
 	cur_tlv = TLV["other"]
 	var/other_moles = total - known_total
-	var/other_dangerlevel = cur_tlv.get_danger_level(other_moles*GET_PP)
+	var/other_dangerlevel = gas_ok ? cur_tlv.get_danger_level(other_moles*GET_PP) : ATMOS_ALARM_NONE
 	var/other_percent = total ? other_moles / total * 100 : 0
 
 	cur_tlv = TLV["temperature"]
-	var/temperature_dangerlevel = cur_tlv.get_danger_level(environment.temperature())
+	var/temperature_dangerlevel = temperature_ok ? cur_tlv.get_danger_level(environment.temperature()) : ATMOS_ALARM_NONE
 
 	var/list/data = list()
-	data["pressure"] = environment_pressure
-	data["temperature"] = environment.temperature()
-	data["temperature_c"] = round(environment.temperature() - T0C, 0.1)
+	data["pressure"] = pressure_ok ? environment_pressure : null
+	data["temperature"] = temperature_ok ? environment.temperature() : null
+	data["temperature_c"] = temperature_ok ? round(environment.temperature() - T0C, 0.1) : null
 	data["thermostat_state"] = thermostat_state
 
 	var/list/percentages = list()
@@ -686,7 +688,7 @@ GLOBAL_LIST_INIT(aalarm_modes, list(
 	percentages["hydrogen"] = hydrogen_percent
 	percentages["water_vapor"] = water_vapor_percent
 	percentages["other"] = other_percent
-	data["contents"] = percentages
+	data["contents"] = gas_ok ? percentages : null
 
 	var/list/danger = list()
 	danger["pressure"] = pressure_dangerlevel
@@ -1183,6 +1185,7 @@ GLOBAL_LIST_INIT(aalarm_modes, list(
 		return
 	new /obj/item/mounted/frame/alarm_frame(loc)
 	WRENCH_UNANCHOR_WALL_MESSAGE
+	drop_machine_components()
 	qdel(src)
 
 /obj/machinery/alarm/power_change()
@@ -1204,6 +1207,7 @@ GLOBAL_LIST_INIT(aalarm_modes, list(
 		if(!disassembled)
 			I.obj_integrity = I.max_integrity * 0.5
 		new /obj/item/stack/cable_coil(loc, 3)
+	drop_machine_components()
 	qdel(src)
 
 /obj/machinery/alarm/AltClick(mob/user)

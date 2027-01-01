@@ -323,7 +323,7 @@
 	for(var/direction in GLOB.cardinal)
 		active_shields["[direction]"] = list()
 	if(!activated)
-		STOP_PROCESSING(SSmachines, src)
+		stop_machine_processing()
 
 /obj/machinery/shieldwallgen/update_icon_state()
 	icon_state = "Shield_Gen[activated ? " +a" : ""]"
@@ -382,7 +382,7 @@
 
 /obj/machinery/shieldwallgen/proc/activate()
 	activated = TRUE
-	START_PROCESSING(SSmachines, src)
+	start_machine_processing()
 	update_icon(UPDATE_ICON_STATE)
 	for(var/direction in GLOB.cardinal)
 		INVOKE_ASYNC(src, PROC_REF(try_link_generators), direction)
@@ -416,7 +416,7 @@
 
 /obj/machinery/shieldwallgen/proc/deactivate()
 	activated = FALSE
-	STOP_PROCESSING(SSmachines, src)
+	stop_machine_processing()
 	for(var/direction in GLOB.cardinal)
 		cut_overlay("shield_[direction]")
 		var/list/L = active_shields["[direction]"]

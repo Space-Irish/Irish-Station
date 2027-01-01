@@ -150,7 +150,7 @@ GLOBAL_LIST_EMPTY(gas_sensors)
 
 /obj/machinery/computer/general_air_control/ui_interact(mob/user, datum/tgui/ui = null)
 	if(!isprocessing)
-		START_PROCESSING(SSmachines, src)
+		start_machine_processing()
 		refresh_all()
 
 	ui = SStgui.try_update_ui(user, src, ui)

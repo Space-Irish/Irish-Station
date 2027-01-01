@@ -60,7 +60,8 @@
 //power_source is a source of electricity, can be powercell, area, apc, cable, powernet or null
 //source is an object caused electrocuting (airlock, grille, etc)
 //No animations will be performed by this proc.
-/proc/electrocute_mob(mob/living/M, power_source, obj/source, siemens_coeff = 1, dist_check = FALSE)
+// An independently powered source may specify damage when the area has no usable APC or grid.
+/proc/electrocute_mob(mob/living/M, power_source, obj/source, siemens_coeff = 1, dist_check = FALSE, fallback_damage = 0)
 	if(!M || ismecha(M.loc))
 		return FALSE	//feckin mechs are dumb
 	if(dist_check)
@@ -93,12 +94,10 @@
 		cell = apc.cell
 		if(apc.terminal)
 			PN = apc.terminal.powernet
-	else if(!power_source)
-		return 0
-	else
+	else if(power_source)
 		log_admin("ERROR: /proc/electrocute_mob([M], [power_source], [source]): wrong power_source")
 		return 0
-	if(!cell && !PN)
+	if(!cell && !PN && !fallback_damage)
 		return 0
 	var/PN_damage = 0
 	var/cell_damage = 0
@@ -113,10 +112,12 @@
 	else
 		power_source = cell
 		shock_damage = cell_damage
+	if(!shock_damage)
+		shock_damage = fallback_damage
 	var/drained_hp = M.electrocute_act(shock_damage, source, siemens_coeff) //zzzzzzap!
 	var/drained_energy = drained_hp*20
 
-	if(source_area)
+	if(source_area?.powernet)
 		source_area.powernet.use_active_power(drained_energy / GLOB.CELLRATE)
 	else if(istype(power_source, /datum/regional_powernet))
 		var/drained_power = drained_energy/GLOB.CELLRATE //convert from "joules" to "watts"

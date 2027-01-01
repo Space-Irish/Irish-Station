@@ -477,7 +477,7 @@
 			else
 				mob_occupant.adjustFireLoss(rand(10, 16))
 			mob_occupant.emote("scream")
-		addtimer(CALLBACK(src, PROC_REF(cook)), 50)
+		addtimer(CALLBACK(src, PROC_REF(cook)), module_duration(50))
 	else
 		uv_cycles = initial(uv_cycles)
 		uv = FALSE
@@ -566,6 +566,8 @@
 /obj/machinery/suit_storage_unit/dropContents()
 	var/turf/T = get_turf(src)
 	for(var/atom/movable/A in contents)
+		if(istype(A, /obj/item/machinery_component))
+			continue
 		A.forceMove(T)
 	occupant = null
 

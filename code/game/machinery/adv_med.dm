@@ -32,9 +32,8 @@
 	return ..()
 
 /obj/machinery/bodyscanner/power_change()
-	if(!..())
-		return
-	if(!(stat & (BROKEN|NOPOWER)))
+	. = ..()
+	if(module_enabled(MACHINE_COMPONENT_LED) && !(stat & (BROKEN|NOPOWER)))
 		set_light(2)
 	else
 		set_light(0)
@@ -79,6 +78,8 @@
 
 /obj/machinery/bodyscanner/item_interaction(mob/living/user, obj/item/used, list/modifiers)
 	if(istype(used, /obj/item/grab))
+		if(!is_operational())
+			return ITEM_INTERACT_COMPLETE
 		var/obj/item/grab/TYPECAST_YOUR_SHIT = used
 		if(panel_open)
 			to_chat(user, SPAN_NOTICE("Сначала закройте панель тех обслуживания."))
@@ -133,8 +134,8 @@
 	setDir(turn(dir, -90))
 
 /obj/machinery/bodyscanner/MouseDrop_T(mob/living/carbon/human/H, mob/user)
-	if(!istype(H))
-		return FALSE //not human
+	if(!is_operational() || !istype(H))
+		return FALSE
 	if(user.incapacitated())
 		return FALSE //user shouldn't be doing things
 	if(H.anchored)
@@ -178,7 +179,7 @@
 	ui_interact(user)
 
 /obj/machinery/bodyscanner/attack_hand(user)
-	if(stat & (NOPOWER|BROKEN))
+	if(!modules_ready || (stat & (NOPOWER|BROKEN)))
 		return
 
 	if(occupant == user)
@@ -216,6 +217,8 @@
 	update_icon(UPDATE_ICON_STATE|UPDATE_OVERLAYS)
 	// eject trash the occupant dropped
 	for(var/atom/movable/A in contents - component_parts)
+		if(istype(A, /obj/item/machinery_component))
+			continue
 		A.forceMove(loc)
 	SStgui.update_uis(src)
 
@@ -417,7 +420,7 @@
 /obj/machinery/bodyscanner/ui_act(action, params)
 	if(..())
 		return
-	if(stat & (NOPOWER|BROKEN))
+	if(!modules_ready || (stat & (NOPOWER|BROKEN)))
 		return
 
 	. = TRUE
